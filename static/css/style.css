@@ -144,16 +144,38 @@ a:focus-visible, button:focus-visible, .btn:focus-visible {
   background: var(--cream); padding: 0.5rem 1rem; border-radius: 6px;
 }
 
-/* Ticket page */
-.ticket-number {
-  font-family: "Source Serif 4", Georgia, serif;
-  font-size: clamp(4rem, 18vw, 6.5rem);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--forest);
-  margin: 0 0 1rem;
-}
 
 /* Validation states in the BiteLine palette */
 .form-control.is-invalid, .form-select.is-invalid { border-color: #B3261E; }
 .invalid-feedback { color: #B3261E; font-weight: 500; }
+
+/* Ticket page */
+.ticket-card { border: 2px solid var(--forest); border-radius: 12px; overflow: hidden; background: #fff; }
+.ticket-head { background: var(--forest); color: var(--cream); padding: 1.5rem 1rem 1.75rem; }
+.ticket-head .ticket-label { font-weight: 600; letter-spacing: 0.02em; margin-bottom: 0; }
+.ticket-head .ticket-number {
+  font-family: "Source Serif 4", Georgia, serif;
+  color: #fff;
+  line-height: 1.05;
+  margin: 0.25rem 0 0;
+}
+.ticket-service { color: var(--cream); margin: 0.25rem 0 0; font-size: 1.1rem; }
+.ticket-body { padding: 1.5rem; }
+.position-text { font-size: 1.35rem; font-weight: 700; color: var(--forest); margin: 1rem 0 0; }
+
+/* Status badges: text always says the status, color only reinforces it */
+.badge.status { font-size: 1rem; font-weight: 700; padding: 0.5em 1em; border: 2px solid transparent; }
+.status-waiting { background: var(--cream); color: var(--ink); border-color: var(--orange) !important; }
+.status-called  { background: var(--orange); color: var(--ink); }
+.status-served  { background: #E3EBD8; color: var(--forest); border-color: var(--green) !important; }
+.status-no-show { background: #F6DDD9; color: #8A1C14; border-color: #B3261E !important; }
+
+.btn-leave {
+  --bs-btn-color: var(--forest);
+  --bs-btn-border-color: var(--forest);
+  --bs-btn-hover-bg: var(--forest);
+  --bs-btn-hover-color: var(--cream);
+  --bs-btn-hover-border-color: var(--forest);
+  --bs-btn-active-bg: var(--forest);
+  --bs-btn-active-color: var(--cream);
+}
