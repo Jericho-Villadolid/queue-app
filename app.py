@@ -1,12 +1,13 @@
-"""CCC181 Week 2: a "Hello, Flask" starter app.
+"""CCC181: BiteLine, a virtual queue for free food on campus.
 
 Run it with:
     flask --app app run --debug
 then open http://127.0.0.1:5000
 """
-from flask import Flask, abort, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
 app = Flask(__name__)
+app.secret_key = "dev-only-change-me"  # Week 11 moves this into an environment variable
 
 TICKETS = [
     {"number": 1, "name": "Ana", "email": "ana@school.edu", "service_id": 1, "status": "waiting"},
@@ -21,9 +22,7 @@ SERVICES = [
 
 @app.route("/")
 def index():
-    # render_template looks inside the templates/ folder and passes
-    # keyword arguments to the template as variables.
-    return render_template("index.html", name="Ana", tickets=TICKETS)
+    return render_template("index.html")
 
 
 @app.route("/queue/<int:ticket_id>")
@@ -35,28 +34,21 @@ def ticket(ticket_id):
     abort(404)  # no ticket with that number
 
 
-@app.route("/join", methods=["GET", "POST"])
-def join():
-    # GET: show the empty form. POST: the form was submitted.
-    if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        if not name:
-            return render_template("join.html", error="Please enter your name.")
-
-        number = TICKETS[-1]["number"] + 1 if TICKETS else 1
-        TICKETS.append({"number": number, "name": name})
-        # Redirect after POST so refreshing the page doesn't join twice.
-        return redirect(url_for("ticket", ticket_id=number))
-
+# Placeholder routes: Parts 5 and 7 replace these with the real pages.
+@app.route("/join")
+def join_form():
     return render_template("join.html")
+
+
+@app.route("/staff")
+def staff_dashboard():
+    return "Staff dashboard coming soon"
 
 
 @app.route("/hello")
 def hello():
-    # The plain-string version from the Routes slide.
     return "Hello, CCC181!"
 
 
 if __name__ == "__main__":
-    # Lets you also start the app with: python app.py
     app.run(debug=True)
