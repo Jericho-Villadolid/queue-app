@@ -1,16 +1,38 @@
 {% extends "base.html" %}
 
 {% block content %}
-  <p>Hello, {{ name }}!</p>
+  <section class="hero">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-7">
+        <p class="kicker">For students</p>
+        <h1 class="display-4 hero-title">Find free food on campus.</h1>
+        <p class="lead hero-lead">
+          BiteLine lets you join a virtual queue for campus food events, so you can wait
+          wherever you like and show up when it&rsquo;s your turn.
+        </p>
+        <a class="btn btn-primary btn-lg" href="{{ url_for('join_form') }}">Join the queue</a>
+        <p class="hero-note">Free to join. You can leave the queue at any time.</p>
+      </div>
 
-  <p><a class="button" href="{{ url_for('join') }}">Join the queue</a></p>
-
-  <h2>Tickets in the queue</h2>
-  <ul class="tickets">
-    {% for t in tickets %}
-      <li><a href="{{ url_for('ticket', ticket_id=t.number) }}">#{{ t.number }}</a> {{ t.name }}</li>
-    {% else %}
-      <li>The queue is empty.</li>
-    {% endfor %}
-  </ul>
+      <div class="col-lg-5">
+        <div class="panel">
+          <h2 class="h5 panel-title">How it works</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <div><strong>Pick an event</strong><br>See which events still have portions left.</div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div><strong>Get a ticket</strong><br>Your number and how many people are ahead appear instantly.</div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div><strong>Show up when called</strong><br>You&rsquo;ll be notified, then head to the serving table.</div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
 {% endblock %}
