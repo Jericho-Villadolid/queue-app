@@ -13,10 +13,10 @@
 
 <div class="row justify-content-center">
   <div class="col-12 col-md-8 col-lg-6">
-    <div class="card ticket-card border-0 shadow-sm text-center">
+    <div class="card ticket-card shadow-sm text-center">
       <div class="ticket-head">
-        <h1 class="ticket-label">Your ticket</h1>
-        <p class="display-1 fw-bold ticket-number">#{{ '%03d' % ticket.number }}</p>
+        <p class="ticket-label">Your ticket</p>
+        <h1 class="display-1 fw-bold ticket-number"><span class="visually-hidden">Ticket </span>#{{ '%03d' % ticket.number }}</h1>
         <p class="ticket-service">{{ service.name }}</p>
       </div>
 
@@ -63,7 +63,7 @@
       <div class="modal-body" id="leaveModalDescription">Ticket #{{ '%03d' % ticket.number }} will be lost and you can&rsquo;t get it back.</div>
       <div class="modal-footer">
         <button type="button" id="stay-in-queue" class="btn btn-primary" data-bs-dismiss="modal">Stay in line</button>
-        <form method="post" action="{{ url_for('leave', ticket_id=ticket.number) }}">
+        <form method="post" action="{{ url_for('leave', service_id=ticket.service_id, ticket_id=ticket.number) }}">
           <button type="submit" class="btn btn-outline-secondary btn-leave">Leave the queue</button>
         </form>
       </div>
@@ -75,7 +75,7 @@
 
 {% block scripts %}
 <script>
-  const statusUrl = {{ url_for('ticket_status', ticket_id=ticket.number) | tojson }};
+  const statusUrl = {{ url_for('ticket_status', service_id=ticket.service_id, ticket_id=ticket.number) | tojson }};
   const statusBadge = document.getElementById("ticket-status");
   const positionText = document.getElementById("queue-position");
   const activeActions = document.getElementById("active-ticket-actions");

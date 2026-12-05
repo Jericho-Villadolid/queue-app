@@ -43,9 +43,9 @@
           </li>
           {% if current_ticket %}
           <li class="nav-item">
-            <a class="nav-link {% if request.endpoint == 'ticket' and request.view_args.get('ticket_id') == current_ticket.number %}active{% endif %}"
-               {% if request.endpoint == 'ticket' and request.view_args.get('ticket_id') == current_ticket.number %}aria-current="page"{% endif %}
-               href="{{ url_for('ticket', ticket_id=current_ticket.number) }}">My place</a>
+            <a class="nav-link {% if request.endpoint == 'ticket' and request.view_args.get('ticket_id') == current_ticket.number and request.view_args.get('service_id') == current_ticket.service_id %}active{% endif %}"
+               {% if request.endpoint == 'ticket' and request.view_args.get('ticket_id') == current_ticket.number and request.view_args.get('service_id') == current_ticket.service_id %}aria-current="page"{% endif %}
+               href="{{ url_for('ticket', service_id=current_ticket.service_id, ticket_id=current_ticket.number) }}">My place</a>
           </li>
           {% endif %}
           <li class="nav-item">
