@@ -85,10 +85,79 @@ def join():
     return redirect(url_for("ticket", ticket_id=number))
 
 
-# Placeholder: Part 7 replaces this with the real dashboard.
-@app.route("/staff")
+@app.get("/staff")
 def staff_dashboard():
-    return "Staff dashboard coming soon"
+    service_id = request.args.get("service_id", type=int)
+
+    # Only show active tickets.
+    queue = [
+        t for t in TICKETS
+        if t["status"] in ("waiting", "called")
+    ]
+
+    # Filter by service when one is selected.
+    if service_id:
+        queue = [
+            t for t in queue
+            if t["service_id"] == service_id
+        ]
+
+    # Keep tickets in first-come, first-served order.
+    queue.sort(key=lambda t: t["number"])
+
+    names = {s["id"]: s["name"] for s in SERVICES}
+
+    # Find the first ticket that has not been called.
+    next_ticket = next(
+        (t for t in queue if t["status"] == "waiting"),
+        None
+    )
+
+    return render_template(
+        "staff.html",
+        queue=queue,
+        services=SERVICES,
+        names=names,
+        selected=service_id,
+        next_ticket=next_ticket
+    )
+
+
+@app.post("/staff/tickets/<int:ticket_id>/<action>")
+def staff_action(ticket_id, action):
+    new_status = {
+        "call": "called",
+        "serve": "served",
+        "no-show": "no-show"
+    }.get(action)
+
+    t = next(
+        (t for t in TICKETS if t["number"] == ticket_id),
+        None
+    )
+
+    if t is None or new_status is None:
+        abort(404)
+
+    service_id = request.form.get("service_id", type=int)
+
+    # Prevent closed tickets from being modified again.
+    if t["status"] not in ("waiting", "called"):
+        flash("This ticket is already closed.", "warning")
+
+    elif action == "call" and t["status"] != "waiting":
+        flash("This ticket has already been called.", "warning")
+
+    else:
+        t["status"] = new_status
+        flash(
+            f"Ticket #{ticket_id} marked {new_status}.",
+            "info"
+        )
+
+    return redirect(
+        url_for("staff_dashboard", service_id=service_id)
+    )
 
 
 @app.route("/hello")
