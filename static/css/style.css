@@ -15,7 +15,9 @@
   --bs-body-color: var(--ink);
   --bs-body-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --bs-link-color: #40513B;
+  --bs-link-color-rgb: 64, 81, 59;
   --bs-link-hover-color: #C96A14;
+  --bs-link-hover-color-rgb: 201, 106, 20;
   --bs-border-color: #CFC39C;
 }
 
@@ -134,10 +136,45 @@ h1, h2, h3, .hero-title, .panel-title {
   border-top: 4px solid var(--green);
 }
 
-/* Visible keyboard focus everywhere */
-a:focus-visible, button:focus-visible, .btn:focus-visible {
-  outline: 3px solid var(--orange);
-  outline-offset: 2px;
+/* Keyboard accessibility: consistent visible focus */
+:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.btn-close:focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+  scroll-margin-block: 1rem;
+}
+
+/* Focus on dark backgrounds */
+.navbar :focus-visible,
+.navbar .navbar-toggler:focus-visible,
+.site-footer :focus-visible,
+.topbar :focus-visible {
+  outline: 3px solid var(--cream);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+#main:focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: 4px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 3px;
+    box-shadow: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+  }
 }
 .visually-hidden-focusable:focus {
   position: fixed; top: 0.5rem; left: 0.5rem; z-index: 2000;
@@ -286,4 +323,11 @@ a:focus-visible, button:focus-visible, .btn:focus-visible {
   .staff-actions .btn {
     width: 100%;
   }
+}
+
+/* Keyboard-accessible staff queue table */
+.table-responsive:focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: 4px;
+  border-radius: 4px;
 }

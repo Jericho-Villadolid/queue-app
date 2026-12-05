@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Photo or sketch** | docs/week3/persona1img.jpg |
+| **Photo or sketch** | docs/week3/screenshots/persona1img.jpg |
 | **Age, role and background** | 19, 2nd year CA student, has back-to-back classes|
 | **Goals** | Successfully find and join a queue for an event. Acquire the food in time before his class starts|
 | **Frustrations** | Requires physically waiting in a long line, sometimes in the heat. Uncertainty of the remaining availability of food supply. |
@@ -39,7 +39,7 @@ Juan’s Algorithms class ends at 11:30AM, and his next class starts at 12:00PM.
 
 | | |
 | --- | --- |
-| **Photo or sketch** | docs/week3/persona2img.jpg |
+| **Photo or sketch** | docs/week3/screenshots/persona2img.jpg |
 | **Age, role and background** | 22, 4th year CCS SC member, volunteered as a server for the free pizza event |
 | **Goals** | Serve students in the correct order, fairly and without arguments. Know how many portions are left so she can tell students early. |
 | **Frustrations** | Crowds pushing toward the serving table, with people cutting in line. Free food draws more students than there are portions, so she has to turn people away. |
