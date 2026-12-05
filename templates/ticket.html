@@ -21,9 +21,11 @@
       </div>
 
       <div class="ticket-body">
-        <div id="live-status" aria-live="polite">
-          <span class="badge status {{ css }}">{{ label }}</span>
-          <p class="position-text">
+        <div id="live-status" aria-live="polite" aria-atomic="true">
+          <span id="ticket-status" class="badge status {{ css }}">
+          {{ label }}
+        </span>
+        <p id="queue-position" class="position-text">
             {% if ticket.status == 'waiting' %}
               {% if ahead == 0 %}You're next!
               {% elif ahead == 1 %}1 person ahead of you
@@ -34,16 +36,34 @@
           </p>
         </div>
 
-        {% if ticket.status in ('waiting', 'called') %}
+        <div id="active-ticket-actions"
+             {% if ticket.status not in ('waiting', 'called') %}hidden{% endif %}>
+
           <hr class="my-4">
+
           <p class="small text-body-secondary mb-3">
-            Hi {{ ticket.name }}, wait wherever you like. When you are called, go to the serving table.
+            Hi {{ ticket.name }}, wait wherever you like.
+            When you are called, go to the serving table.
           </p>
-          <button type="button" class="btn btn-outline-secondary btn-leave w-100"
-                  data-bs-toggle="modal" data-bs-target="#leaveModal">Leave the queue</button>
-        {% else %}
-          <a class="btn btn-primary mt-4" href="{{ url_for('join_form') }}">Join a queue</a>
-        {% endif %}
+
+          <button type="button"
+                  class="btn btn-outline-secondary btn-leave w-100"
+                  data-bs-toggle="modal"
+                  data-bs-target="#leaveModal">
+            Leave the queue
+          </button>
+
+        </div>
+
+        <div id="closed-ticket-actions"
+             {% if ticket.status in ('waiting', 'called') %}hidden{% endif %}>
+
+          <a class="btn btn-primary mt-4"
+             href="{{ url_for('join_form') }}">
+            Join a queue
+          </a>
+
+        </div>
       </div>
     </div>
 
@@ -70,4 +90,106 @@
   </div>
 </div>
 {% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  const statusUrl = {{ url_for('ticket_status',
+                               ticket_id=ticket.number) | tojson }};
+
+  const statusBadge = document.getElementById("ticket-status");
+  const positionText = document.getElementById("queue-position");
+  const activeActions = document.getElementById("active-ticket-actions");
+  const closedActions = document.getElementById("closed-ticket-actions");
+
+  const statusLabels = {
+    "waiting": "Waiting",
+    "called": "Called",
+    "served": "Served",
+    "no-show": "No-show"
+  };
+
+  let lastStatus = {{ ticket.status | tojson }};
+  let lastAhead = {{ ahead | tojson }};
+  let refreshing = false;
+  let pollTimer;
+
+  async function refreshStatus() {
+    // Avoid overlapping requests on slow connections.
+    if (refreshing) return;
+    refreshing = true;
+
+    try {
+      const res = await fetch(statusUrl, {
+        cache: "no-store"
+      });
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      // Ignore unknown statuses.
+      if (!Object.hasOwn(statusLabels, data.status)) return;
+
+      // Update only when something has changed.
+      if (data.status === lastStatus && data.ahead === lastAhead) {
+        return;
+      }
+
+      // Update the status badge text and color.
+      statusBadge.textContent = statusLabels[data.status];
+      statusBadge.className = `badge status status-${data.status}`;
+
+      // Update the queue position message.
+      if (data.status === "waiting") {
+        if (data.ahead === 0) {
+          positionText.textContent = "You're next!";
+        } else if (data.ahead === 1) {
+          positionText.textContent = "1 person ahead of you";
+        } else {
+          positionText.textContent = `${data.ahead} people ahead of you`;
+        }
+      } else if (data.status === "called") {
+        positionText.textContent =
+          "It's your turn. Go to the serving table now.";
+      } else if (data.status === "served") {
+        positionText.textContent = "You've been served. Enjoy!";
+      } else if (data.status === "no-show") {
+        positionText.textContent = "You are no longer in this queue.";
+      }
+
+      // Update the available actions.
+      const isActive = ["waiting", "called"].includes(data.status);
+
+      activeActions.hidden = !isActive;
+      closedActions.hidden = isActive;
+
+      // Remember the latest values.
+      lastStatus = data.status;
+      lastAhead = data.ahead;
+
+      // Stop polling once the ticket is closed.
+      if (!isActive) {
+        const leaveModal = document.getElementById("leaveModal");
+
+        if (leaveModal) {
+          const modal = bootstrap.Modal.getInstance(leaveModal);
+
+          if (modal) modal.hide();
+        }
+
+        clearInterval(pollTimer);
+      }
+
+    } catch (err) {
+      console.warn("Could not refresh status", err);
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  // Only active tickets need live updates.
+  if (["waiting", "called"].includes(lastStatus)) {
+    pollTimer = setInterval(refreshStatus, 10000);
+  }
+</script>
 {% endblock %}
