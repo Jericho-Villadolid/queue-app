@@ -15,6 +15,17 @@
 **Staff Dashboard:**
 ![alt text](screenshots/dashboard-lighthouse.png)
 
+### Lighthouse retest
+
+**Join Screen:**
+![alt text](screenshots/new-joinqueue-lighthouse.png)
+
+**Ticket View:**
+![alt text](screenshots/new-ticketview-lighthouse.png)
+
+**Staff Dashboard:**
+![alt text](screenshots/new-dashboard-lighthouse.png)
+
 ## Keyboard only test
 
 During initial testing, I was unable to comfortably navigate through the screens using only my keyboard. Using the Tab and Enter keys to navigate would behave unexpectedly, such as suddenly switching to a different window.
