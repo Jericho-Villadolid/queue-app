@@ -39,8 +39,20 @@ if (leaveModal) {
     if (stayButton) stayButton.focus();
   });
 }
-const staffFeedback = document.getElementById("staff-feedback");
-if (staffFeedback) staffFeedback.focus();
+// Flash feedback must not move focus or scroll the page.
+// Keep warnings/errors visible; dismiss informational messages after 8 seconds.
+for (const popup of document.querySelectorAll(".flash-popup")) {
+  if (!["success", "info"].includes(popup.dataset.flashCategory)) continue;
+  function dismissWhenIdle() {
+    if (!popup.isConnected) return;
+    if (popup.matches(":hover") || popup.contains(document.activeElement)) {
+      window.setTimeout(dismissWhenIdle, 1000);
+      return;
+    }
+    if (window.bootstrap) bootstrap.Alert.getOrCreateInstance(popup).close();
+  }
+  window.setTimeout(dismissWhenIdle, 8000);
+}
 
 
 // Shared live polling: keep requests sequential and avoid unnecessary DOM writes.

@@ -59,18 +59,23 @@
   </nav>
 
   <main id="main" class="container my-4 my-md-5 flex-grow-1" tabindex="-1">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert" tabindex="-1"
-             {% if request.endpoint == 'staff_dashboard' and loop.first %}id="staff-feedback"{% endif %}>
-          {{ message }}
-          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-      {% endfor %}
-    {% endwith %}
-
     {% block content %}{% endblock %}
   </main>
+
+  {# Fixed notifications do not change page layout or move keyboard focus. #}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-popups" aria-label="Notifications">
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show flash-popup"
+             data-flash-category="{{ category }}">
+          <div role="{{ 'alert' if category in ('danger', 'warning') else 'status' }}">{{ message }}</div>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss notification"></button>
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
 
   <footer class="site-footer">
     <div class="container d-flex flex-column flex-sm-row justify-content-between gap-2 small">

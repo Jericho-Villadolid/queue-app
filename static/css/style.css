@@ -412,3 +412,58 @@ h1, h2, h3, .hero-title, .panel-title {
   html { scroll-padding-bottom: 75px; }
   .navbar-toggler, #mainNav { display: none !important; }
 }
+
+
+/* Staff actions: desktop position stays the same; mobile follows the statistics. */
+#staff-live {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  #staff-live > .staff-call-next {
+    order: -1;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .staff-call-next > .btn,
+  .staff-call-next > form {
+    width: 100%;
+  }
+}
+
+/* Non-blocking flash notifications, above the mobile navigation. */
+.flash-popups {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: 45vh;
+  overflow-y: auto;
+  z-index: 1080;
+  pointer-events: none;
+  padding: .25rem;
+}
+
+.flash-popup {
+  pointer-events: auto;
+  margin-bottom: .5rem;
+  min-height: 52px;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 16px rgba(31, 42, 28, .16);
+  border-left: 4px solid var(--forest);
+}
+
+.flash-popup:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 767.98px) {
+  .flash-popups {
+    left: .75rem;
+    right: .75rem;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+}

@@ -86,7 +86,42 @@
     lastMarkup = markup;
     setText(document.getElementById('staff-live-message'), 'Queue updated. Checks every 10 seconds.');
   });
-  liveRegion.addEventListener('submit', () => { liveRegion.dataset.submitting = 'true'; });
-  window.addEventListener('pageshow', () => { delete liveRegion.dataset.submitting; });
+  // Preserve the viewport across the POST -> redirect -> GET staff workflow.
+  // The flash popup itself never receives automatic focus.
+  const staffScrollKey = 'biteline.staffScroll';
+  const staffServiceId = {{ selected|tojson }};
+  liveRegion.addEventListener('submit', event => {
+    liveRegion.dataset.submitting = 'true';
+    try {
+      sessionStorage.setItem(staffScrollKey, JSON.stringify({
+        serviceId: staffServiceId,
+        top: window.scrollY,
+        savedAt: Date.now(),
+        action: event.target.getAttribute('action')
+      }));
+    } catch (err) { /* Storage may be disabled; submitting still works. */ }
+  });
+  window.addEventListener('pageshow', () => {
+    delete liveRegion.dataset.submitting;
+    try {
+      const raw = sessionStorage.getItem(staffScrollKey);
+      sessionStorage.removeItem(staffScrollKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved.serviceId !== staffServiceId || Date.now() - saved.savedAt > 30000) return;
+      requestAnimationFrame(() => {
+        // Restore the previous action if it still exists, without scrolling.
+        // If the ticket has left the queue, use the next available action instead.
+        const previousForm = [...liveRegion.querySelectorAll('form')]
+          .find(form => form.getAttribute('action') === saved.action);
+        const previousButton = previousForm?.querySelector('button:not(:disabled)');
+        const nextButton = liveRegion.querySelector('button:not(:disabled)');
+        if (document.activeElement === document.body) {
+          (previousButton || nextButton || liveRegion).focus({preventScroll: true});
+        }
+        window.scrollTo({top: saved.top, behavior: 'instant'});
+      });
+    } catch (err) { /* No scroll restoration needed. */ }
+  });
 </script>
 {% endblock %}

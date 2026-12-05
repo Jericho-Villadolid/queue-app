@@ -1,10 +1,3 @@
-<div class="d-flex justify-content-end mb-4">
-  {% if next_ticket %}
-  <form class="call-next-form" method="post" action="{{ url_for('staff_action', service_id=selected, ticket_id=next_ticket.number, action='call') }}">
-    <button type="submit" class="btn btn-primary btn-lg w-100" aria-label="Call next person, ticket {{ next_ticket.number }}">Call next person · #{{ '%03d'|format(next_ticket.number) }}</button>
-  </form>
-  {% else %}<button type="button" class="btn btn-primary btn-lg" disabled>Call next person</button>{% endif %}
-</div>
 <p class="small fw-bold">Registration: {{ summary.state }}{% if summary.state == "Queue closed" %} · Existing tickets can still be served.{% endif %}</p>
 <section class="staff-summary mb-4" aria-label="Queue summary">
   <div class="staff-stat"><p class="staff-stat-label">Available to join</p><p class="staff-stat-number">{{ summary.available }} / {{ summary.capacity }}</p>{% if summary.available <= 5 %}<p class="small fw-bold mb-0">{{ 'Queue full' if not summary.available else 'Running low' }}</p>{% endif %}</div>
@@ -12,6 +5,13 @@
   <div class="staff-stat"><p class="staff-stat-label">{{ label }}</p><p class="staff-stat-number">{{ count }}</p></div>
   {% endfor %}
 </section>
+<div class="staff-call-next d-flex justify-content-end mb-4">
+  {% if next_ticket %}
+  <form class="call-next-form" method="post" action="{{ url_for('staff_action', service_id=selected, ticket_id=next_ticket.number, action='call') }}">
+    <button type="submit" class="btn btn-primary btn-lg w-100" aria-label="Call next person, ticket {{ next_ticket.number }}">Call next person · #{{ '%03d'|format(next_ticket.number) }}</button>
+  </form>
+  {% else %}<button type="button" class="btn btn-primary btn-lg" disabled>Call next person</button>{% endif %}
+</div>
 <div class="staff-layout">
   <section class="panel serving-panel" aria-labelledby="serving-heading">
     <h2 id="serving-heading" class="h4 panel-title">Now serving</h2>
