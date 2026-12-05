@@ -1,0 +1,469 @@
+/* BiteLine palette */
+:root {
+  --cream: #E5D9B6;
+  --cream-light: #F6F1E1;
+  --orange: #E67E22;
+  --orange-dark: #C96A14;
+  --green: #628141;
+  --forest: #40513B;
+  --ink: #1F2A1C;
+
+  /* Point Bootstrap's theme at our colors */
+  --bs-primary: #40513B;
+  --bs-primary-rgb: 64, 81, 59;
+  --bs-body-bg: var(--cream-light);
+  --bs-body-color: var(--ink);
+  --bs-body-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --bs-link-color: #40513B;
+  --bs-link-color-rgb: 64, 81, 59;
+  --bs-link-hover-color: #40513B;
+  --bs-link-hover-color-rgb: 64, 81, 59;
+  --bs-border-color: #CFC39C;
+}
+
+body { background: var(--cream-light); color: var(--ink); }
+
+h1, h2, h3, .hero-title, .panel-title {
+  font-family: "Source Serif 4", Georgia, serif;
+  font-weight: 700;
+  color: var(--forest);
+}
+
+/* Utility strip + navbar */
+.topbar {
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 0.8rem;
+  padding: 0.35rem 0;
+}
+
+.navbar { border-bottom: 4px solid var(--orange); padding-block: 0.75rem; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--cream) !important;
+}
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--cream);
+  color: var(--forest);
+  border-radius: 6px;
+  font-weight: 800;
+}
+
+.navbar .nav-link { color: var(--cream); font-weight: 500; padding-inline: 1rem; }
+.navbar .nav-link:hover { color: #fff; }
+.navbar .nav-link.active {
+  color: #fff;
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--orange);
+}
+
+/* Buttons */
+.btn-primary {
+  --bs-btn-bg: var(--orange);
+  --bs-btn-border-color: var(--orange);
+  --bs-btn-color: var(--ink);
+  --bs-btn-hover-bg: var(--orange-dark);
+  --bs-btn-hover-border-color: var(--orange-dark);
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-active-bg: var(--orange-dark);
+  --bs-btn-active-border-color: var(--orange-dark);
+  --bs-btn-active-color: var(--ink);
+  --bs-btn-focus-shadow-rgb: 64, 81, 59;
+  font-weight: 700;
+  border-radius: 8px;
+}
+.btn-lg { padding: 0.85rem 2rem; }
+
+/* Hero */
+.hero {
+  background: var(--cream);
+  border: 1px solid #CFC39C;
+  border-left: 8px solid var(--green);
+  border-radius: 12px;
+  padding: 2.5rem 2rem;
+}
+@media (min-width: 992px) { .hero { padding: 3.5rem 3rem; } }
+
+.kicker { color: var(--forest); font-weight: 700; margin-bottom: 0.5rem; }
+.hero-title { line-height: 1.1; margin-bottom: 1rem; }
+.hero-lead { max-width: 34rem; margin-bottom: 1.75rem; color: var(--ink); }
+.hero-note { margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--forest); }
+
+/* Panels */
+.panel {
+  background: #fff;
+  border: 1px solid #CFC39C;
+  border-top: 4px solid var(--forest);
+  border-radius: 10px;
+  padding: 1.5rem;
+}
+.panel-title { margin-bottom: 1rem; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.steps li { display: flex; gap: 0.9rem; align-items: flex-start; font-size: 0.95rem; }
+.step-num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--forest);
+  color: var(--cream);
+  font-weight: 700;
+}
+
+/* Forms */
+.form-control:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 0.25rem rgba(98, 129, 65, 0.3);
+}
+
+/* Footer */
+.site-footer {
+  background: var(--forest);
+  color: var(--cream);
+  padding: 1.25rem 0;
+  border-top: 4px solid var(--green);
+}
+
+/* Keyboard accessibility: consistent visible focus */
+:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.btn-close:focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+  scroll-margin-block: 1rem;
+}
+
+/* Focus on dark backgrounds */
+.navbar :focus-visible,
+.navbar .navbar-toggler:focus-visible,
+.site-footer :focus-visible,
+.topbar :focus-visible {
+  outline: 3px solid var(--cream);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+#main:focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: 4px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 3px;
+    box-shadow: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+  }
+}
+.visually-hidden-focusable:focus {
+  position: fixed; top: 0.5rem; left: 0.5rem; z-index: 2000;
+  background: var(--cream); padding: 0.5rem 1rem; border-radius: 6px;
+}
+
+
+/* Validation states in the BiteLine palette */
+.form-control.is-invalid, .form-select.is-invalid { border-color: #B3261E; }
+.invalid-feedback { color: #B3261E; font-weight: 500; }
+
+/* Ticket page */
+.ticket-card { border: 2px solid var(--forest); border-radius: 12px; overflow: hidden; background: #fff; }
+.ticket-head { background: var(--forest); color: var(--cream); padding: 1.5rem 1rem 1.75rem; }
+.ticket-head .ticket-label { font-weight: 600; letter-spacing: 0.02em; margin-bottom: 0; }
+.ticket-head .ticket-number {
+  font-family: "Source Serif 4", Georgia, serif;
+  color: #fff;
+  line-height: 1.05;
+  margin: 0.25rem 0 0;
+}
+.ticket-service { color: var(--cream); margin: 0.25rem 0 0; font-size: 1.1rem; }
+.ticket-body { padding: 1.5rem; }
+.position-text { font-size: 1.35rem; font-weight: 700; color: var(--forest); margin: 1rem 0 0; }
+
+/* Status badges: text always says the status, color only reinforces it */
+.badge.status { font-size: 1rem; font-weight: 700; padding: 0.5em 1em; border: 2px solid transparent; }
+.status-waiting { background: var(--cream); color: var(--ink); border-color: var(--orange) !important; }
+.status-called  { background: var(--orange); color: var(--ink); }
+.status-served  { background: #E3EBD8; color: var(--forest); border-color: var(--green) !important; }
+.status-no-show { background: #F6DDD9; color: #8A1C14; border-color: #B3261E !important; }
+
+.btn-leave {
+  --bs-btn-color: var(--forest);
+  --bs-btn-border-color: var(--forest);
+  --bs-btn-hover-bg: var(--forest);
+  --bs-btn-hover-color: var(--cream);
+  --bs-btn-hover-border-color: var(--forest);
+  --bs-btn-active-bg: var(--forest);
+  --bs-btn-active-color: var(--cream);
+}
+
+/* Staff dashboard */
+
+.staff-stat {
+  background: #fff;
+  border: 1px solid var(--bs-border-color);
+  border-top: 4px solid var(--green);
+  border-radius: 10px;
+  padding: 1rem;
+  height: 100%;
+}
+
+.staff-stat-label {
+  color: var(--forest);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.staff-stat-number {
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--forest);
+  margin-bottom: 0;
+}
+
+
+/* Queue table */
+
+.staff-table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--ink);
+  --bs-table-border-color: var(--bs-border-color);
+}
+
+.staff-table thead th {
+  background: var(--cream);
+  color: var(--forest);
+  white-space: nowrap;
+}
+
+.staff-table th,
+.staff-table td {
+  padding: 0.85rem 0.75rem;
+}
+
+.staff-ticket-number {
+  font-size: 1.1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.staff-table .badge.status {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+
+/* Staff action buttons */
+
+.staff-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.staff-actions .btn {
+  min-height: 44px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+
+/* Empty queue */
+
+.staff-empty {
+  background: var(--cream-light);
+  border: 1px dashed var(--bs-border-color);
+  border-radius: 8px;
+}
+
+
+/* Mobile staff dashboard */
+
+@media (max-width: 767.98px) {
+  .staff-stat {
+    padding: 0.75rem;
+  }
+
+  .staff-stat-label {
+    font-size: 0.75rem;
+  }
+
+  .staff-stat-number {
+    font-size: 1.75rem;
+  }
+
+  .staff-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .staff-actions .btn {
+    width: 100%;
+  }
+}
+
+/* Keyboard-accessible staff queue table */
+.table-responsive:focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+
+/* Part 9: accessible control sizes and narrow-screen layout */
+.btn, .form-control, .form-select, .navbar-toggler {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.btn-close {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+}
+
+/* Bootstrap alerts need room for their larger close button. */
+.alert-dismissible { padding-right: 4rem; }
+.alert-dismissible .btn-close { padding: 0; top: 0.25rem; right: 0.25rem; }
+
+/* Keep the semantic table scrollable inside its own region. */
+.table-responsive { max-width: 100%; }
+.ticket-head, .ticket-body, .staff-table td { overflow-wrap: anywhere; }
+
+@media (max-width: 767.98px) {
+  .navbar .nav-link { min-height: 44px; display: flex; align-items: center; }
+  .staff-stat-label { overflow-wrap: anywhere; }
+  .ticket-head .ticket-number { font-size: clamp(2.5rem, 12vw, 4rem); }
+  .modal-footer form, .modal-footer .btn { width: 100%; }
+}
+
+
+/* Wireframe layouts: retain the existing BiteLine palette and components. */
+.event-layout, .staff-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.event-list { display: grid; gap: .75rem; }
+.event-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 2px solid var(--bs-border-color);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.event-option:hover { border-color: var(--forest); color: var(--ink); }
+.event-option.event-selected { border-color: var(--forest); border-left: 6px solid var(--green); }
+.event-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
+.event-facts dt, .event-facts dd { padding: .5rem 0; margin: 0; border-bottom: 1px solid var(--bs-border-color); }
+.staff-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.staff-summary .staff-stat:first-child { grid-column: 1 / -1; }
+.serving-ticket + .serving-ticket { border-top: 1px solid var(--bs-border-color); padding-top: 1rem; margin-top: 1rem; }
+.serving-number { font: 700 clamp(2.5rem, 6vw, 4rem)/1.1 "Source Serif 4", Georgia, serif; color: var(--forest); overflow-wrap: anywhere; }
+.queue-panel, .serving-panel { min-width: 0; }
+.ticket-live-label { display: block; font-size: .8rem; font-weight: 500; }
+.queue-progress-bar { display: block; width: 100%; height: 1rem; accent-color: var(--green); margin-bottom: .5rem; }
+.mobile-nav { display: none; }
+@media (min-width: 992px) {
+  .event-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .staff-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .queue-panel { grid-column: 1; grid-row: 1; }
+  .serving-panel { grid-column: 2; grid-row: 1; }
+  .staff-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .staff-summary .staff-stat:first-child { grid-column: auto; }
+}
+@media (max-width: 767.98px) {
+  .call-next-form { width: 100%; }
+  .mobile-nav { display: flex; position: sticky; bottom: 0; z-index: 10; background: var(--forest); border-top: 3px solid var(--orange); }
+  .mobile-nav a, .mobile-nav span { flex: 1; min-height: 48px; padding: .65rem .25rem; text-align: center; color: var(--cream); text-decoration: none; display: grid; place-items: center; }
+  .mobile-nav [aria-current] { background: var(--cream); color: var(--forest); font-weight: 700; }
+  .mobile-nav [aria-disabled] { opacity: .8; }
+  .mobile-nav :focus-visible { outline-color: var(--orange); outline-offset: -4px; }
+  html { scroll-padding-bottom: 75px; }
+  .navbar-toggler, #mainNav { display: none !important; }
+}
+
+
+/* Staff actions: desktop position stays the same; mobile follows the statistics. */
+#staff-live {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  #staff-live > .staff-call-next {
+    order: -1;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .staff-call-next > .btn,
+  .staff-call-next > form {
+    width: 100%;
+  }
+}
+
+/* Non-blocking flash notifications, above the mobile navigation. */
+.flash-popups {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: 45vh;
+  overflow-y: auto;
+  z-index: 1080;
+  pointer-events: none;
+  padding: .25rem;
+}
+
+.flash-popup {
+  pointer-events: auto;
+  margin-bottom: .5rem;
+  min-height: 52px;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 16px rgba(31, 42, 28, .16);
+  border-left: 4px solid var(--forest);
+}
+
+.flash-popup:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 767.98px) {
+  .flash-popups {
+    left: .75rem;
+    right: .75rem;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+}
