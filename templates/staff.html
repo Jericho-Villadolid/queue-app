@@ -1,81 +1,92 @@
 {% extends "base.html" %}
 {% block title %}Staff dashboard · BiteLine{% endblock %}
 {% block content %}
-<section class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-  <div>
-    <p class="kicker">For staff</p>
-    <h1 class="h2 mb-2">Staff dashboard</h1>
-    <p class="text-body-secondary mb-0">Managing: {{ names[selected] }}</p>
-  </div>
-  {% if next_ticket %}
-  <form method="post" action="{{ url_for('staff_action', service_id=next_ticket.service_id, ticket_id=next_ticket.number, action='call') }}">
-    <button type="submit" class="btn btn-primary btn-lg w-100" aria-label="Call next ticket {{ next_ticket.number }}">Call next</button>
-  </form>
-  {% else %}
-  <button type="button" class="btn btn-primary btn-lg" disabled>Call next</button>
-  {% endif %}
-</section>
+<p class="kicker">Organizer view · Staff dashboard</p>
+<h1 id="staff-event-name" class="display-6">{{ summary.name }}</h1>
+<p><strong>Event location:</strong> <span id="staff-event-location">{{ summary.location }}</span> · <span id="staff-event-schedule">{{ summary.schedule }}</span></p>
 <section class="panel mb-4">
-  <form method="get" action="{{ url_for('staff_dashboard') }}" class="row g-3 align-items-end">
-    <div class="col-12 col-md-9">
-      <label for="service_id" class="form-label fw-semibold">Filter by service</label>
+  <form method="get" action="{{ url_for('staff_dashboard') }}" id="staff-filter" class="row g-3 align-items-end">
+    <div class="col-md-6"><label for="service_id" class="form-label fw-semibold">Filter by service</label>
       <select id="service_id" name="service_id" class="form-select">
-        {% for s in services %}
-        <option value="{{ s.id }}" {% if selected == s.id %}selected{% endif %}>{{ s.name }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-12 col-md-3">
-      <button type="submit" class="btn btn-outline-secondary btn-leave w-100">Apply filter</button>
+        {% for s in services %}<option value="{{ s.id }}" {% if selected == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-3"><button type="submit" class="btn btn-outline-secondary btn-leave w-100">Apply filter</button></div>
+    <div class="col-md-3 dropdown">
+      <button type="button" id="event-settings" class="btn btn-outline-secondary btn-leave dropdown-toggle w-100" data-bs-toggle="dropdown" aria-expanded="false">Settings</button>
+      <ul class="dropdown-menu" aria-labelledby="event-settings">
+        <li><button type="button" class="dropdown-item py-3" data-bs-toggle="modal" data-bs-target="#event-modal" data-mode="edit">Edit current event</button></li>
+        <li><button type="button" class="dropdown-item py-3" data-bs-toggle="modal" data-bs-target="#event-modal" data-mode="create">Create new event</button></li>
+      </ul>
     </div>
   </form>
 </section>
-{% set waiting = queue | selectattr('status', 'equalto', 'waiting') | list | length %}
-{% set called = queue | selectattr('status', 'equalto', 'called') | list | length %}
-<section class="row g-3 mb-4" aria-label="Queue summary">
-  {% for label, count in [('Active tickets', queue | length), ('Waiting', waiting), ('Called', called)] %}
-  <div class="col-4"><div class="staff-stat">
-    <p class="staff-stat-label">{{ label }}</p>
-    <p class="staff-stat-number">{{ count }}</p>
-  </div></div>
-  {% endfor %}
-</section>
-<section class="panel">
-  <h2 class="h4 panel-title">Active queue</h2>
-  <p class="small text-body-secondary">Only called tickets can be marked as served or no-show.</p>
-  {% if queue %}
-  <div class="table-responsive" tabindex="0" role="region" aria-label="Active queue table, horizontally scrollable">
-    <table class="table align-middle staff-table mb-0">
-      <caption class="caption-top">Waiting and called tickets, ordered by ticket number.</caption>
-      <thead><tr>
-        <th scope="col">Number</th><th scope="col">Name</th><th scope="col">Service</th>
-        <th scope="col">Status</th><th scope="col">Actions</th>
-      </tr></thead>
-      <tbody>
-        {% for t in queue %}
-        <tr>
-          <th scope="row" class="staff-ticket-number">#{{ '%03d' % t.number }}</th>
-          <td>{{ t.name }}</td><td>{{ names[t.service_id] }}</td>
-          <td><span class="badge status status-{{ t.status }}">{{ t.status | capitalize }}</span></td>
-          <td><div class="staff-actions">
-            <form method="post" action="{{ url_for('staff_action', service_id=t.service_id, ticket_id=t.number, action='serve') }}">
-              <button type="submit" class="btn btn-sm btn-success" aria-label="Serve ticket {{ t.number }}" {% if t.status != 'called' %}disabled{% endif %}>Serve</button>
-            </form>
-            <form method="post" action="{{ url_for('staff_action', service_id=t.service_id, ticket_id=t.number, action='no-show') }}">
-              <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="No-show ticket {{ t.number }}" {% if t.status != 'called' %}disabled{% endif %}>No-show</button>
-            </form>
-          </div></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <div class="staff-empty text-center py-5">
-    <h3 class="h5">You're all caught up!</h3>
-    <p class="text-body-secondary mb-0">No active tickets for this service right now.</p>
-    <p class="small text-body-secondary mt-2 mb-0">New tickets will appear when you refresh the dashboard.</p>
-  </div>
-  {% endif %}
-</section>
+<p id="staff-live-message" class="small text-body-secondary" role="status">Checks for updates every 10 seconds.</p>
+<div id="staff-live" tabindex="-1">{% include '_staff_live.html' %}</div>
+{% include "_event_settings.html" %}
+{% endblock %}
+{% block scripts %}
+<script>
+  const settingsModal = document.getElementById('event-modal');
+  const settingsForm = document.getElementById('event-form');
+  const editUrl = {{ url_for('save_event', service_id=selected)|tojson }};
+  const createUrl = {{ url_for('save_event')|tojson }};
+  let currentEvent = {{ summary|tojson }};
+  const initialMode = {{ settings_mode|default('')|tojson }};
+  function configureSettings(mode) {
+    const editing = mode === 'edit';
+    settingsForm.action = editing ? editUrl : createUrl;
+    setText(document.getElementById('event-modal-title'), editing ? 'Edit current event' : 'Create new event');
+    for (const field of ['name','location','host','food','capacity','start','end']) {
+      const input = settingsForm.elements.namedItem(field);
+      input.value = editing ? currentEvent[field === 'start' || field === 'end' ? field + '_local' : field] : '';
+      input.classList.remove('is-invalid');
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+    }
+    settingsModal.querySelectorAll('.invalid-feedback').forEach(el => el.hidden = true);
+  }
+  settingsModal.addEventListener('show.bs.modal', e => {
+    if (e.relatedTarget) configureSettings(e.relatedTarget.dataset.mode);
+  });
+  settingsModal.addEventListener('shown.bs.modal', () => {
+    (settingsForm.querySelector('.is-invalid') || settingsForm.elements.namedItem('name')).focus();
+  });
+  settingsModal.addEventListener('hidden.bs.modal', () => document.getElementById('event-settings').focus());
+  if (initialMode) bootstrap.Modal.getOrCreateInstance(settingsModal).show();
+  startPolling(async () => {
+    const res = await fetch({{ url_for('events_status')|tojson }}, {cache:'no-store'});
+    if (!res.ok) throw Error('Events unavailable');
+    const data = await res.json();
+    currentEvent = data.services.find(s => s.id === {{ selected|tojson }});
+    if (currentEvent) {
+      setText(document.getElementById('staff-event-name'), currentEvent.name);
+      setText(document.getElementById('staff-event-location'), currentEvent.location);
+      setText(document.getElementById('staff-event-schedule'), currentEvent.schedule);
+    }
+    const select = document.getElementById('service_id');
+    if (document.activeElement !== select) {
+      for (const s of data.services) {
+        let option = [...select.options].find(o => o.value === String(s.id));
+        if (!option) { option = new Option(s.name, s.id); select.add(option); }
+        else setText(option, s.name);
+      }
+    }
+  });
+  const liveUrl = {{ url_for('staff_live', service_id=selected)|tojson }};
+  const liveRegion = document.getElementById('staff-live');
+  let lastMarkup = liveRegion.innerHTML.trim();
+  startPolling(async () => {
+    const res = await fetch(liveUrl, {cache: 'no-store'});
+    if (!res.ok) throw Error('Dashboard unavailable');
+    const markup = (await res.text()).trim();
+    if (markup === lastMarkup) return;
+    // Never replace a focused control or interrupt a staff submission.
+    if (liveRegion.contains(document.activeElement) || liveRegion.dataset.submitting) return;
+    liveRegion.innerHTML = markup;
+    lastMarkup = markup;
+    setText(document.getElementById('staff-live-message'), 'Queue updated. Checks every 10 seconds.');
+  });
+  liveRegion.addEventListener('submit', () => { liveRegion.dataset.submitting = 'true'; });
+  window.addEventListener('pageshow', () => { delete liveRegion.dataset.submitting; });
+</script>
 {% endblock %}

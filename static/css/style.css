@@ -16,8 +16,8 @@
   --bs-body-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --bs-link-color: #40513B;
   --bs-link-color-rgb: 64, 81, 59;
-  --bs-link-hover-color: #C96A14;
-  --bs-link-hover-color-rgb: 201, 106, 20;
+  --bs-link-hover-color: #40513B;
+  --bs-link-hover-color-rgb: 64, 81, 59;
   --bs-border-color: #CFC39C;
 }
 
@@ -93,7 +93,7 @@ h1, h2, h3, .hero-title, .panel-title {
 }
 @media (min-width: 992px) { .hero { padding: 3.5rem 3rem; } }
 
-.kicker { color: var(--green); font-weight: 700; margin-bottom: 0.5rem; }
+.kicker { color: var(--forest); font-weight: 700; margin-bottom: 0.5rem; }
 .hero-title { line-height: 1.1; margin-bottom: 1rem; }
 .hero-lead { max-width: 34rem; margin-bottom: 1.75rem; color: var(--ink); }
 .hero-note { margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--forest); }
@@ -330,4 +330,85 @@ h1, h2, h3, .hero-title, .panel-title {
   outline: 3px solid var(--forest);
   outline-offset: 4px;
   border-radius: 4px;
+}
+
+
+/* Part 9: accessible control sizes and narrow-screen layout */
+.btn, .form-control, .form-select, .navbar-toggler {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.btn-close {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+}
+
+/* Bootstrap alerts need room for their larger close button. */
+.alert-dismissible { padding-right: 4rem; }
+.alert-dismissible .btn-close { padding: 0; top: 0.25rem; right: 0.25rem; }
+
+/* Keep the semantic table scrollable inside its own region. */
+.table-responsive { max-width: 100%; }
+.ticket-head, .ticket-body, .staff-table td { overflow-wrap: anywhere; }
+
+@media (max-width: 767.98px) {
+  .navbar .nav-link { min-height: 44px; display: flex; align-items: center; }
+  .staff-stat-label { overflow-wrap: anywhere; }
+  .ticket-head .ticket-number { font-size: clamp(2.5rem, 12vw, 4rem); }
+  .modal-footer form, .modal-footer .btn { width: 100%; }
+}
+
+
+/* Wireframe layouts: retain the existing BiteLine palette and components. */
+.event-layout, .staff-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.event-list { display: grid; gap: .75rem; }
+.event-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 2px solid var(--bs-border-color);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.event-option:hover { border-color: var(--forest); color: var(--ink); }
+.event-option.event-selected { border-color: var(--forest); border-left: 6px solid var(--green); }
+.event-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
+.event-facts dt, .event-facts dd { padding: .5rem 0; margin: 0; border-bottom: 1px solid var(--bs-border-color); }
+.staff-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.staff-summary .staff-stat:first-child { grid-column: 1 / -1; }
+.serving-ticket + .serving-ticket { border-top: 1px solid var(--bs-border-color); padding-top: 1rem; margin-top: 1rem; }
+.serving-number { font: 700 clamp(2.5rem, 6vw, 4rem)/1.1 "Source Serif 4", Georgia, serif; color: var(--forest); overflow-wrap: anywhere; }
+.queue-panel, .serving-panel { min-width: 0; }
+.ticket-live-label { display: block; font-size: .8rem; font-weight: 500; }
+.queue-progress-bar { display: block; width: 100%; height: 1rem; accent-color: var(--green); margin-bottom: .5rem; }
+.mobile-nav { display: none; }
+@media (min-width: 992px) {
+  .event-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .staff-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .queue-panel { grid-column: 1; grid-row: 1; }
+  .serving-panel { grid-column: 2; grid-row: 1; }
+  .staff-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .staff-summary .staff-stat:first-child { grid-column: auto; }
+}
+@media (max-width: 767.98px) {
+  .call-next-form { width: 100%; }
+  .mobile-nav { display: flex; position: sticky; bottom: 0; z-index: 10; background: var(--forest); border-top: 3px solid var(--orange); }
+  .mobile-nav a, .mobile-nav span { flex: 1; min-height: 48px; padding: .65rem .25rem; text-align: center; color: var(--cream); text-decoration: none; display: grid; place-items: center; }
+  .mobile-nav [aria-current] { background: var(--cream); color: var(--forest); font-weight: 700; }
+  .mobile-nav [aria-disabled] { opacity: .8; }
+  .mobile-nav :focus-visible { outline-color: var(--orange); outline-offset: -4px; }
+  html { scroll-padding-bottom: 75px; }
+  .navbar-toggler, #mainNav { display: none !important; }
 }

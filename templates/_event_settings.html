@@ -1,0 +1,21 @@
+{% set mode = settings_mode|default('edit') %}
+{% set values = settings_values|default({'name':summary.name,'location':summary.location,'host':summary.host,'food':summary.food,'capacity':summary.capacity,'start':summary.start_local,'end':summary.end_local}) %}
+{% set errors = settings_errors|default({}) %}
+<div class="modal fade" id="event-modal" tabindex="-1" aria-labelledby="event-modal-title" aria-describedby="event-modal-help" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <form id="event-form" class="modal-content panel p-0" method="post" action="{{ url_for('save_event', service_id=selected) if mode == 'edit' else url_for('save_event') }}">
+      <div class="modal-header"><h2 id="event-modal-title" class="modal-title h4">{{ 'Edit current event' if mode == 'edit' else 'Create new event' }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <p id="event-modal-help" class="small text-body-secondary">All fields are required. Dates and times use Philippine time (PHT, UTC+08:00). Existing tickets remain valid when registration closes.</p>
+        {% for key, label, type in [('name','Event name','text'),('location','Location','text'),('host','Organizer','text'),('food','Food / what is available','text'),('capacity','Total portions','number'),('start','Start date and time (PHT)','datetime-local'),('end','End date and time (PHT)','datetime-local')] %}
+        <div class="mb-3">
+          <label for="event-{{ key }}" class="form-label fw-semibold">{{ label }}</label>
+          <input id="event-{{ key }}" name="{{ key }}" type="{{ type }}" value="{{ values.get(key,'') }}" required class="form-control {% if errors.get(key) %}is-invalid{% endif %}" {% if type == 'text' %}maxlength="200"{% elif type == 'number' %}min="1" step="1"{% endif %} {% if errors.get(key) %}aria-invalid="true" aria-describedby="event-{{ key }}-error"{% endif %}>
+          {% if errors.get(key) %}<div class="invalid-feedback" id="event-{{ key }}-error">{{ errors[key] }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-leave" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save event</button></div>
+    </form>
+  </div>
+</div>
