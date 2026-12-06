@@ -16,7 +16,7 @@
 | --- | --- | --- | --- | --- |
 | FR-01 ★ | A student can browse campus food events and see their remaining available portions. | Must | Yes | Built (Week 3) |
 | FR-02 | A student can join an available event queue by entering their name and email. | Must | Yes | Built (Week 3) |
-| FR-03 | A student can view their ticket number, status and number of people ahead. | Must | Yes | Built (Week 3) |
+| FR-03 | A student can view their ticket number, status and current position out of all waiting students in the selected event. | Must | Yes | This week |
 | FR-04 | A staff member can mark a called ticket as served or mark it as no-show only after the claiming grace period expires, releasing the reserved portion in the latter case. | Must | Yes | This week |
 | FR-05 ★ | A student can leave an active queue and release their reserved food portion. | Must | Yes | Built (Week 3) |
 | FR-06 | A staff member can call the earliest waiting ticket for an event. | Must | Yes | Built (Week 3) |
@@ -36,6 +36,13 @@
 | FR-20 | A student can receive a browser notification when their ticket is called while BiteLine remains open in a background tab, provided notification permission has been granted. | Must | No | This week |
 | FR-21 ★ | A student can view the remaining time of a defined claiming grace period during which their reserved food portion is held after their ticket is called. | Must | Yes | This week |
 | FR-22 ★ | A staff member can configure the claiming grace period duration in minutes for each food event. | Must | Yes | This week |
+| FR-23 | A staff member can view a daily summary of registrations, served tickets, no-shows, voluntary departures and successful collection percentages for the seven most recent days with registrations. | Must | No | This week |
+| FR-24 | A staff member can view today's registration count and average waiting time for every food event, including events with no registrations. | Must | No | This week |
+| FR-25 | A staff member can identify waiting students whose elapsed waiting time exceeds the historical average time taken to call a student. | Must | No | This week |
+| FR-26 ★ | A staff member can view a food distribution report for each event containing allocated, distributed and available portions, ticket outcomes and collection percentages. | Must | No | This week |
+| FR-27 | An external client can retrieve food events and ticket information through versioned JSON API endpoints, with filtering and pagination for lists. | Must | No | This week |
+| FR-28 | An external client can join a queue, change a ticket's status, call the next waiting student and permanently delete eligible tickets through the REST API. | Must | Yes | This week |
+| FR-29 ★ | An external client can list, retrieve, create, edit, activate, deactivate and delete campus food distribution events through the REST API, subject to existing business rules. | Must | Yes | This week |
 
 ## Non-functional requirements
 
@@ -49,16 +56,21 @@
 | NFR-06 | Active queue information refreshes approximately every 10 seconds while the application is visible and the connection is working normally. | Responsiveness | Must |
 | NFR-07 | The Join, My place and Staff screens remain usable at a viewport width of 375 pixels without page-level horizontal overflow. | Usability | Must |
 | NFR-08 | A student can complete a valid queue registration within 40 seconds during a usability test. | Usability | Should |
+| NFR-09 | Two simultaneous Call next requests for the same event must never call the same waiting ticket. | Data integrity | Must |
+| NFR-10 | The indexed waiting queue query must use the intended index and demonstrate a lower measured execution time than the unindexed query when tested against the same synthetic dataset of 200,000 tickets. | Performance | Must |
+| NFR-11 | Every documented API endpoint must return its expected HTTP status code and response structure for at least one successful and one unsuccessful Postman test. | Reliability | Must |
 
 ## Minimum viable product (MVP)
 
-**Functional requirements:** FR-01 through FR-16, FR-18 through FR-22.
+**Functional requirements:** FR-01 through FR-16, FR-18 through FR-29.
 
-**Non-functional requirements:** NFR-01 through NFR-07.
+**Non-functional requirements:** NFR-01 through NFR-07, NFR-09 through NFR-11.
 
-The MVP allows students to reserve available food portions and monitor their place remotely while enabling event staff to distribute food fairly and manage event capacity. Persistent storage, data integrity and accessible interfaces ensure that the queue remains reliable and usable.
+The MVP allows students to reserve available food portions and monitor their queue positions remotely while enabling event staff to distribute food fairly, manage capacity and evaluate food distribution statistics.
 
-Staff authentication is part of the overall MVP but is scheduled for a later week.
+Persistent storage, advanced database queries, transaction safety and a documented REST API support reliable access through both the existing web application and future mobile clients.
+
+Staff authentication remains part of the overall MVP but is scheduled for a later week.
 
 ## Out of scope
 
