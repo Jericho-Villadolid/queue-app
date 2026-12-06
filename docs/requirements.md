@@ -23,11 +23,11 @@
 | FR-07 | A staff member can view the queue in joining order for a selected event. | Must | Yes | Built (Week 3) |
 | FR-08 ★ | A staff member can create a food event with its organizer, location, food description, total portions and registration schedule. | Must | Yes | Built (Week 3) |
 | FR-09 ★ | A staff member can edit a food event without reducing its capacity below the number of allocated portions. | Must | Yes | Built (Week 3) |
-| FR-10 ★ | A student can reserve one food portion by joining an event only while registration is open and portions are available. | Must | Yes | Built (Week 3) |
+| FR-10 ★ | A student can reserve one food portion by joining an event only while registration is open, portions are available, and the student has no existing active ticket for that event. | Must | Yes | This week |
 | FR-11 | A student can receive automatic updates to their ticket status and queue position without manually refreshing the page. | Must | No | Built (Week 3) |
 | FR-12 | A staff member can view automatically updated waiting, called, served and available portion counts. | Must | No | Built (Week 3) |
 | FR-13 | A staff member can disable an event to prevent new registrations while preserving existing tickets. | Must | Yes | This week |
-| FR-14 | A staff member can permanently delete a mistakenly created ticket after confirming the action. | Must | Yes | This week |
+| FR-14 | A staff member can permanently delete a mistakenly created non-served ticket after confirming the action. | Must | Yes | This week |
 | FR-15 | A staff member can delete an event only when it has no associated tickets. | Must | Yes | This week |
 | FR-16 | A staff member can distinguish voluntary queue departures from no-show tickets. | Must | Yes | This week |
 | FR-17 | A student can view the time they joined the queue in Philippine Standard Time. | Could | Yes | This week |

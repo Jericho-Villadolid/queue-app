@@ -68,8 +68,18 @@ Additional table-level ticket constraints:
 - `CHECK ((called_at IS NULL) = (claim_deadline_at IS NULL))` keeps call timestamps paired.
 - `CHECK (status NOT IN ('called','served','no-show') OR called_at IS NOT NULL)` requires a call before those states.
 - `CHECK (status <> 'waiting' OR called_at IS NULL)` prevents a waiting ticket from carrying a call timestamp.
+- Partial unique index on tickets (user_id, service_id)
+  WHERE status IN ('waiting', 'called') to prevent
+  duplicate active reservations for the same event.
+- CHECK on users.email requiring a basic valid
+  email address structure.
 
 Transaction rules (not enforceable by a simple row CHECK): lock the service row before joining, editing capacity or changing allocation; validate active state, registration window and availability; allocate and increment next_ticket_number in the same transaction. All writers follow the same locking order (service then ticket). Call the earliest waiting ticket ordered by created_at, id. Set called_at and claim_deadline_at together using the current event policy. Serve a called ticket without waiting for expiry; permit no-show only when the deadline has passed. A called ticket remains allocated until staff marks no-show or the student leaves. Do not automatically expire tickets. Leave is a soft status change; confirmed staff deletion is a hard delete. No additional duplicate-user-per-event policy is assumed.
+- Reject duplicate active reservations.
+- Validate email formatting before inserting users.
+- Permit confirmed hard deletion only for non-served
+  tickets. Preserve served tickets as distribution
+  history.
 
 Availability = total_portions minus count of tickets in waiting, called or served status. Queue position, counts and countdown are computed. The allocation sequence is not a queue count: it preserves monotonic numbering after deletion. The claim deadline is a historical commitment, not a live countdown; changing an event policy does not change existing calls. Display timestamps in Asia/Manila.
 
