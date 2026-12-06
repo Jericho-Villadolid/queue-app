@@ -21,7 +21,8 @@ from flask import (
     url_for,
 )
 from flask_migrate import Migrate
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
+from sqlalchemy.orm import joinedload
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import insert
 
@@ -48,6 +49,18 @@ CAMPUS_TZ = timezone(timedelta(hours=8))
 
 def campus_now():
     return datetime.now(CAMPUS_TZ)
+
+@app.template_filter("local")
+def local_time(value):
+    """Display a database timestamp in Philippine time."""
+
+    if value is None:
+        return ""
+
+    return value.astimezone(CAMPUS_TZ).strftime(
+        "%b %d, %I:%M %p"
+    )
+
 
 ACTIVE_STATUSES = ("waiting", "called")
 ALLOCATED_STATUSES = ("waiting", "called", "served")
@@ -169,16 +182,84 @@ def render_join(form, errors=None, status=200):
         errors=errors or {},
     ), status
 
+def earlier_ticket_condition(t):
+    """Identify tickets that joined before this ticket."""
+    return and_(
+        Ticket.service_id == t.service_id,
+        or_(
+            Ticket.created_at < t.created_at,
+            and_(
+                Ticket.created_at == t.created_at,
+                Ticket.id < t.id,
+            ),
+        ),
+    )
+
+
+def people_ahead(t):
+    """Count earlier active tickets for the same event."""
+
+    if t.status != "waiting":
+        return 0
+
+    stmt = (
+        db.select(func.count())
+        .select_from(Ticket)
+        .where(
+            earlier_ticket_condition(t),
+            Ticket.status.in_(ACTIVE_STATUSES),
+        )
+    )
+
+    return db.session.scalar(stmt)
 
 
 def ticket_snapshot(t):
-    earlier = [x for x in TICKETS if x["service_id"] == t["service_id"]
-               and x["number"] < t["number"]]
-    ahead = sum(x["status"] in ("waiting", "called") for x in earlier)
-    called = sorted(x["number"] for x in TICKETS if x["service_id"] == t["service_id"] and x["status"] == "called")
-    return {"status": t["status"], "ahead": ahead, "called": called,
-            "event": service_summary(next(s for s in SERVICES if s["id"] == t["service_id"])),
-            "progress": round(100 * (len(earlier) - ahead) / len(earlier)) if earlier else 100}
+    """Build the live status of a database-backed ticket."""
+
+    ahead = people_ahead(t)
+
+    earlier_count = db.session.scalar(
+        db.select(func.count())
+        .select_from(Ticket)
+        .where(earlier_ticket_condition(t))
+    )
+
+    called = db.session.scalars(
+        db.select(Ticket.ticket_number)
+        .where(
+            Ticket.service_id == t.service_id,
+            Ticket.status == "called",
+        )
+        .order_by(Ticket.ticket_number)
+    ).all()
+
+    if t.status != "waiting":
+        progress = 100
+    elif earlier_count:
+        progress = round(
+            100 * (earlier_count - ahead) / earlier_count
+        )
+    else:
+        progress = 100
+
+    return {
+        "status": t.status,
+        "ahead": ahead,
+        "called": list(called),
+        "event": service_summary(t.service),
+        "progress": progress,
+        "created_at": t.created_at.isoformat(),
+        "called_at": (
+            t.called_at.isoformat()
+            if t.called_at else None
+        ),
+        "claim_deadline_at": (
+            t.claim_deadline_at.isoformat()
+            if t.claim_deadline_at else None
+        ),
+    }
+
 
 
 @app.get("/events/status.json")
@@ -217,24 +298,30 @@ def index():
 
 @app.get("/queue/<int:service_id>/<int:ticket_id>")
 def ticket(service_id, ticket_id):
-    with queue_lock:
-        t = find_ticket(service_id, ticket_id)
-        if t is None:
-            abort(404)  # no ticket with that number
-        t = t.copy()
-        snapshot = ticket_snapshot(t)
-        service = snapshot["event"]
-    return render_template("ticket.html", ticket=t, service=service,
-                           ahead=snapshot["ahead"], snapshot=snapshot)
+    t = find_ticket(service_id, ticket_id)
+
+    if t is None:
+        abort(404)
+
+    snapshot = ticket_snapshot(t)
+
+    return render_template(
+        "ticket.html",
+        ticket=t,
+        service=snapshot["event"],
+        ahead=snapshot["ahead"],
+        snapshot=snapshot,
+    )
 
 
 @app.get("/queue/<int:service_id>/<int:ticket_id>/status.json")
 def ticket_status(service_id, ticket_id):
-    with queue_lock:
-        t = find_ticket(service_id, ticket_id)
-        if t is None:
-            abort(404)
-        return ticket_snapshot(t)
+    t = find_ticket(service_id, ticket_id)
+
+    if t is None:
+        abort(404)
+
+    return ticket_snapshot(t)
 
 
 @app.post("/queue/<int:service_id>/<int:ticket_id>/leave")
@@ -438,27 +525,68 @@ def join():
 
 @app.get("/staff")
 def staff_dashboard():
+    services = all_services()
+
+    if not services:
+        return render_template("staff.html", services=[])
+
     service_id = request.args.get("service_id", type=int)
+
     if service_id is None:
-        service_id = SERVICES[0]["id"]
-    if service_id not in [s["id"] for s in SERVICES]:
-        abort(404)
+        service_id = services[0].id
+
     context = staff_context(service_id)
-    return render_template("staff.html", **context)
+
+    return render_template(
+        "staff.html",
+        **context,
+    )
+
 
 
 def staff_context(service_id):
-    with queue_lock:
-        service = next((s for s in SERVICES if s["id"] == service_id), None)
-        if service is None:
-            abort(404)
-        summary = service_summary(service)
-        queue = sorted((t.copy() for t in TICKETS if t["service_id"] == service_id
-                        and t["status"] in ("waiting", "called")), key=lambda t: t["number"])
-        services = [s.copy() for s in SERVICES]
-    return dict(queue=queue, services=services, selected=service_id, summary=summary,
-                next_ticket=next((t for t in queue if t["status"] == "waiting"), None),
-                called_tickets=[t for t in queue if t["status"] == "called"])
+    service = db.session.get(Service, service_id)
+
+    if service is None:
+        abort(404)
+
+    stmt = (
+        db.select(Ticket)
+        .options(joinedload(Ticket.user))
+        .where(
+            Ticket.service_id == service_id,
+            Ticket.status.in_(ACTIVE_STATUSES),
+        )
+        .order_by(
+            Ticket.created_at,
+            Ticket.id,
+        )
+    )
+
+    queue = db.session.scalars(stmt).all()
+
+    next_ticket = next(
+        (
+            t for t in queue
+            if t.status == "waiting"
+        ),
+        None,
+    )
+
+    called_tickets = [
+        t for t in queue
+        if t.status == "called"
+    ]
+
+    return {
+        "queue": queue,
+        "services": all_services(),
+        "selected": service_id,
+        "summary": service_summary(service),
+        "next_ticket": next_ticket,
+        "called_tickets": called_tickets,
+    }
+
 
 
 
