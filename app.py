@@ -9,7 +9,7 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import insert
 from models import Service, Ticket, User, db
-from queries import waiting_list, queue_position
+from queries import waiting_list, queue_position, daily_summary, services_today, food_distribution
 
 load_dotenv()
 app = Flask(__name__)
@@ -272,6 +272,12 @@ def staff_dashboard():
 @app.get("/staff/<int:service_id>/live")
 def staff_live(service_id):
     return render_template("_staff_live.html", **staff_context(service_id))
+
+
+@app.get("/staff/reports")
+def staff_reports():
+    return render_template("reports.html", days=daily_summary(),
+                           services=services_today(), distribution=food_distribution())
 
 
 @app.post("/staff/tickets/<int:service_id>/<int:ticket_id>/<action>")

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Staff dashboard · BiteLine{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-end mb-3"><a class="btn btn-outline-secondary" href="{{ url_for('services_list') }}">Manage services</a></div>
+<div class="d-flex flex-wrap justify-content-end gap-2 mb-3"><a class="btn btn-outline-secondary" href="{{ url_for('staff_reports') }}">Reports</a><a class="btn btn-outline-secondary" href="{{ url_for('services_list') }}">Manage services</a></div>
 {% if not services %}<section class="panel"><h1 class="h4">No food events available</h1><p>No events have been created yet.</p></section>
 {% else %}
 <p class="kicker">Organizer view · Staff dashboard</p><h1 id="staff-event-name" class="display-6">{{ summary.name }}</h1><p><strong>Event location:</strong> <span id="staff-event-location">{{ summary.location }}</span> · <span id="staff-event-schedule">{{ summary.schedule }}</span></p>
