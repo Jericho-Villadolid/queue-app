@@ -1,429 +1,96 @@
 {% extends "base.html" %}
-
 {% block title %}Ticket #{{ ticket.ticket_number }} · BiteLine{% endblock %}
-
 {% block content %}
-{% set badges = {
-  'waiting': ('Waiting', 'status-waiting'),
-  'called':  ('Called', 'status-called'),
-  'served':  ('Served', 'status-served'),
-  'no-show': ('No-show', 'status-no-show'),
-  'left':    ('Left queue', 'status-left')
-} %}
-{% set label, css = badges[ticket.status] %}
-
-<header class="text-center mb-4">
-  <p class="kicker">My place</p>
-
-  <p class="h3 fw-bold" id="ticket-event-name">
-    {{ service.name }}
-  </p>
-
-  <p class="mb-0">
-    <strong>Event location:</strong>
-    <span id="ticket-event-location">{{ service.location }}</span>
-    ·
-    <span id="ticket-event-schedule">{{ service.schedule }}</span>
-  </p>
-</header>
-
-<div class="row justify-content-center">
-  <div class="col-12 col-md-8 col-lg-6">
-
-    <div class="card ticket-card shadow-sm text-center">
-      <div class="ticket-head">
-        <p class="ticket-label">
-          Your ticket
-          <span class="ticket-live-label" id="ticket-live-label">
-            {{ "Updates every 10s"
-               if ticket.status in ("waiting", "called")
-               else "Closed" }}
-          </span>
-        </p>
-
-        <h1 class="display-1 fw-bold ticket-number">
-          <span class="visually-hidden">Ticket </span>
-          #{{ '%03d' % ticket.ticket_number }}
-        </h1>
-
-        <p class="ticket-service" id="ticket-event-service">
-          {{ service.name }}
-        </p>
-
-        <p class="small mb-0">
-          Joined {{ ticket.created_at|local }} (PHT)
-        </p>
-      </div>
-
-      <div class="ticket-body">
-        <div id="live-status"
-             aria-live="polite"
-             aria-atomic="true">
-
-          <span id="ticket-status" class="badge status {{ css }}">
-            {{ label }}
-          </span>
-
-          <p id="queue-position" class="position-text">
-            {% if ticket.status == 'waiting' %}
-
-              {% if ahead == 0 %}
-                You're next!
-              {% elif ahead == 1 %}
-                1 person ahead of you
-              {% else %}
-                {{ ahead }} people ahead of you
-              {% endif %}
-
-            {% elif ticket.status == 'called' %}
-              It's your turn. Go to the serving table now.
-
-            {% elif ticket.status == 'served' %}
-              You've been served. Enjoy!
-
-            {% elif ticket.status == 'left' %}
-              You have left this queue.
-
-            {% else %}
-              You are no longer in this queue.
-            {% endif %}
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <section class="panel mt-3"
-             id="queue-progress"
-             {% if ticket.status != "waiting" %}hidden{% endif %}>
-
-      <h2 class="h5">Queue progress</h2>
-
-      <p id="now-called">
-        {{ "Called: #" ~ (snapshot.called|join(", #"))
-           if snapshot.called
-           else "No ticket currently called" }}
-      </p>
-
-      <progress id="ticket-progress"
-                class="queue-progress-bar"
-                value="{{ snapshot.progress }}"
-                max="100"
-                aria-label="Earlier tickets completed or cancelled">
-      </progress>
-
-      <p class="small text-body-secondary mb-0">
-        Earlier tickets completed or cancelled
-      </p>
-    </section>
-
-    <section class="panel mt-3">
-      <div id="active-ticket-actions"
-           {% if ticket.status not in ('waiting', 'called') %}
-           hidden
-           {% endif %}>
-
-        <h2 class="h5">What to do next</h2>
-
-        <p id="ticket-instructions" class="mb-3">
-          {% if ticket.status == "called" %}
-            Go to the serving table and show your ticket.
-            Event location: {{ service.location }}.
-          {% else %}
-            Hi {{ ticket.user.name }}, wait wherever you like.
-            Keep this page open for status updates.
-          {% endif %}
-        </p>
-
-        {# Temporarily disabled until Part 9. #}
-        <button type="button"
-                class="btn btn-outline-secondary btn-leave w-100"
-                data-bs-toggle="modal"
-                data-bs-target="#leaveModal"
-                disabled>
-          Leave the queue
-        </button>
-      </div>
-
-      <div id="closed-ticket-actions"
-           {% if ticket.status in ('waiting', 'called') %}
-           hidden
-           {% endif %}>
-
-        <a class="btn btn-primary mt-4"
-           href="{{ url_for('join_form') }}">
-          Join a queue
-        </a>
-      </div>
-    </section>
-
-    <p class="mt-3">
-      <a href="{{ url_for('index') }}">
-        &larr; Back to home
-      </a>
-    </p>
+{% set labels = {'waiting':'Waiting','called':'Called','served':'Served','no-show':'No-show','left':'Left queue'} %}
+<header class="text-center mb-4"><p class="kicker">My place</p><p class="h3 fw-bold" id="ticket-event-name">{{ service.name }}</p><p class="mb-0"><strong>Event location:</strong> <span id="ticket-event-location">{{ service.location }}</span> · <span id="ticket-event-schedule">{{ service.schedule }}</span></p></header>
+<div class="row justify-content-center"><div class="col-12 col-md-8 col-lg-6">
+  <div class="card ticket-card shadow-sm text-center">
+    <div class="ticket-head"><p class="ticket-label">Your ticket <span class="ticket-live-label" id="ticket-live-label">{{ 'Updates every 10s' if ticket.status in ('waiting','called') else 'Closed' }}</span></p>
+      <h1 class="display-1 fw-bold ticket-number"><span class="visually-hidden">Ticket </span>#{{ '%03d'|format(ticket.ticket_number) }}</h1>
+      <p class="ticket-service" id="ticket-event-service">{{ service.name }}</p><p class="small mb-0">Joined {{ ticket.created_at|local }} (PHT)</p></div>
+    <div class="ticket-body"><div id="live-status" aria-live="polite" aria-atomic="true">
+      <span id="ticket-status" class="badge status status-{{ ticket.status }}">{{ labels[ticket.status] }}</span>
+      <p id="queue-position" class="position-text">{% if ticket.status == 'waiting' %}{{ "You're next!" if ahead == 0 else '1 person ahead of you' if ahead == 1 else ahead ~ ' people ahead of you' }}{% elif ticket.status == 'called' %}It's your turn. Go to the serving table now.{% elif ticket.status == 'served' %}You've been served. Enjoy!{% elif ticket.status == 'left' %}You have left this queue.{% else %}You are no longer in this queue.{% endif %}</p>
+    </div><div id="claim-period" class="mt-3" {% if ticket.status != 'called' %}hidden{% endif %}><p class="small mb-1">Time remaining to claim</p><p id="claim-countdown" class="h3 fw-bold mb-1">--:--</p><p id="claim-message" class="small text-body-secondary mb-0"></p></div></div>
   </div>
-</div>
-
-{% if ticket.status in ('waiting', 'called') %}
-<div class="modal fade"
-     id="leaveModal"
-     tabindex="-1"
-     aria-labelledby="leaveModalLabel"
-     aria-describedby="leaveModalDescription"
-     aria-hidden="true">
-
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-
-      <div class="modal-header">
-        <h2 class="modal-title h5" id="leaveModalLabel">
-          Leave {{ service.name }}?
-        </h2>
-
-        <button type="button"
-                class="btn-close"
-                data-bs-dismiss="modal"
-                aria-label="Close">
-        </button>
-      </div>
-
-      <div class="modal-body" id="leaveModalDescription">
-        Ticket #{{ '%03d' % ticket.ticket_number }}
-        will be lost and you can&rsquo;t get it back.
-      </div>
-
-      <div class="modal-footer">
-        <button type="button"
-                id="stay-in-queue"
-                class="btn btn-primary"
-                data-bs-dismiss="modal">
-          Stay in line
-        </button>
-
-        <form method="post"
-              action="{{ url_for(
-                'leave',
-                service_id=ticket.service_id,
-                ticket_id=ticket.ticket_number
-              ) }}">
-
-          <button type="submit"
-                  class="btn btn-outline-secondary btn-leave"
-                  disabled>
-            Leave the queue
-          </button>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
+  <section class="panel mt-3" id="queue-progress" {% if ticket.status != 'waiting' %}hidden{% endif %}><h2 class="h5">Queue progress</h2>
+    <p id="now-called">{{ 'Called: #' ~ (snapshot.called|join(', #')) if snapshot.called else 'No ticket currently called' }}</p>
+    <progress id="ticket-progress" class="queue-progress-bar" value="{{ snapshot.progress }}" max="100" aria-label="Earlier tickets completed or cancelled"></progress><p class="small text-body-secondary mb-0">Earlier tickets completed or cancelled</p></section>
+  <section class="panel mt-3"><div id="active-ticket-actions" {% if ticket.status not in ('waiting','called') %}hidden{% endif %}><h2 class="h5">What to do next</h2>
+    <p id="ticket-instructions" class="mb-3">{% if ticket.status == 'called' %}Go to the serving table and show your ticket. Event location: {{ service.location }}.{% else %}Hi {{ ticket.user.name }}, wait wherever you like. Keep this page open for status updates.{% endif %}</p>
+    <button type="button" id="enable-notifications" class="btn btn-outline-secondary w-100 mb-3" hidden>Enable turn notifications</button>
+    <button type="button" class="btn btn-outline-secondary btn-leave w-100" data-bs-toggle="modal" data-bs-target="#leaveModal">Leave the queue</button></div>
+    <div id="closed-ticket-actions" {% if ticket.status in ('waiting','called') %}hidden{% endif %}><a class="btn btn-primary mt-4" href="{{ url_for('join_form') }}">Join a queue</a></div></section>
+  <p class="mt-3"><a href="{{ url_for('index') }}">&larr; Back to home</a></p>
+</div></div>
+{% if ticket.status in ('waiting','called') %}
+<div class="modal fade" id="leaveModal" tabindex="-1" aria-labelledby="leaveModalLabel" aria-describedby="leaveModalDescription" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h5" id="leaveModalLabel">Leave {{ service.name }}?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body" id="leaveModalDescription">Ticket #{{ '%03d'|format(ticket.ticket_number) }} will be cancelled and your reserved portion will become available to another student.</div>
+  <div class="modal-footer"><button type="button" id="stay-in-queue" class="btn btn-primary" data-bs-dismiss="modal">Stay in line</button><form method="post" action="{{ url_for('leave',service_id=ticket.service_id,ticket_id=ticket.ticket_number) }}"><button type="submit" class="btn btn-outline-secondary btn-leave">Leave the queue</button></form></div>
+</div></div></div>
 {% endif %}
 {% endblock %}
-
-
 {% block scripts %}
 <script>
-  const statusUrl = {{ url_for(
-    'ticket_status',
-    service_id=ticket.service_id,
-    ticket_id=ticket.ticket_number
-  ) | tojson }};
-
-  let eventLocation = {{ service.location | tojson }};
-
-  const statusBadge = document.getElementById("ticket-status");
-  const positionText = document.getElementById("queue-position");
-  const activeActions = document.getElementById("active-ticket-actions");
-  const closedActions = document.getElementById("closed-ticket-actions");
-
-  const statusLabels = {
-    waiting: "Waiting",
-    called: "Called",
-    served: "Served",
-    "no-show": "No-show",
-    left: "Left queue"
-  };
-
-  let lastStatus = {{ ticket.status | tojson }};
-  let lastAhead = {{ ahead | tojson }};
-  let refreshing = false;
-  let pollTimer;
-
-  async function refreshStatus() {
-    if (refreshing) return;
-
-    refreshing = true;
-
-    try {
-      const res = await fetch(statusUrl, {
-        cache: "no-store"
-      });
-
-      if (!res.ok) return;
-
-      const data = await res.json();
-
-      if (!Object.hasOwn(statusLabels, data.status)) return;
-
-      document.getElementById('queue-progress').hidden =
-        data.status !== 'waiting';
-
-      document.getElementById('ticket-progress').value =
-        data.progress;
-
-      setText(
-        document.getElementById('now-called'),
-        data.called.length
-          ? 'Called: ' + data.called
-              .map(n => '#' + String(n).padStart(3, '0'))
-              .join(', ')
-          : 'No ticket currently called'
-      );
-
-      setText(
-        document.getElementById('ticket-live-label'),
-        ['waiting', 'called'].includes(data.status)
-          ? 'Updates every 10s'
-          : 'Closed'
-      );
-
-      const locationChanged =
-        eventLocation !== data.event.location;
-
-      eventLocation = data.event.location;
-
-      setText(
-        document.getElementById('ticket-event-name'),
-        data.event.name
-      );
-
-      setText(
-        document.getElementById('ticket-event-service'),
-        data.event.name
-      );
-
-      setText(
-        document.getElementById('ticket-event-location'),
-        eventLocation
-      );
-
-      setText(
-        document.getElementById('ticket-event-schedule'),
-        data.event.schedule
-      );
-
-      const leaveModalLabel =
-        document.getElementById('leaveModalLabel');
-
-      if (leaveModalLabel) {
-        setText(
-          leaveModalLabel,
-          `Leave ${data.event.name}?`
-        );
-      }
-
-      if (
-        data.status === lastStatus &&
-        data.ahead === lastAhead &&
-        !locationChanged
-      ) {
-        return;
-      }
-
-      setText(
-        document.getElementById('ticket-instructions'),
-        data.status === 'called'
-          ? `Go to the serving table and show your ticket. Event location: ${eventLocation}.`
-          : 'Keep this page open for status updates.'
-      );
-
-      statusBadge.textContent = statusLabels[data.status];
-      statusBadge.className = `badge status status-${data.status}`;
-
-      if (data.status === "waiting") {
-        positionText.textContent =
-          data.ahead === 0
-            ? "You're next!"
-            : data.ahead === 1
-              ? "1 person ahead of you"
-              : `${data.ahead} people ahead of you`;
-
-      } else if (data.status === "called") {
-        positionText.textContent =
-          "It's your turn. Go to the serving table now.";
-
-      } else if (data.status === "served") {
-        positionText.textContent =
-          "You've been served. Enjoy!";
-
-      } else if (data.status === "left") {
-        positionText.textContent =
-          "You have left this queue.";
-
-      } else {
-        positionText.textContent =
-          "You are no longer in this queue.";
-      }
-
-      const isActive =
-        ["waiting", "called"].includes(data.status);
-
-      const leaveDialog =
-        document.getElementById("leaveModal");
-
-      const focusWasInActions =
-        activeActions.contains(document.activeElement);
-
-      const focusWasInModal =
-        leaveDialog &&
-        leaveDialog.contains(document.activeElement);
-
-      activeActions.hidden = !isActive;
-      closedActions.hidden = isActive;
-
-      if (!isActive) {
-        const joinAgain = closedActions.querySelector("a");
-
-        const modal =
-          leaveDialog &&
-          window.bootstrap &&
-          bootstrap.Modal.getInstance(leaveDialog);
-
-        if (
-          modal &&
-          leaveDialog.classList.contains("show")
-        ) {
-          if (focusWasInActions || focusWasInModal) {
-            leaveDialog.addEventListener(
-              "hidden.bs.modal",
-              () => joinAgain.focus(),
-              {once: true}
-            );
-          }
-
-          modal.hide();
-
-        } else if (focusWasInActions || focusWasInModal) {
-          joinAgain.focus();
-        }
-
-        clearInterval(pollTimer);
-      }
-
-      lastStatus = data.status;
-      lastAhead = data.ahead;
-
-    } catch (err) {
-      console.warn("Could not refresh status", err);
-
-    } finally {
-      refreshing = false;
+  const statusUrl = {{ url_for('ticket_status',service_id=ticket.service_id,ticket_id=ticket.ticket_number)|tojson }};
+  const statusLabels = {waiting:'Waiting',called:'Called',served:'Served','no-show':'No-show',left:'Left queue'};
+  const el = id => document.getElementById(id);
+  let lastStatus = {{ ticket.status|tojson }}, lastAhead = {{ ahead|tojson }}, eventLocation = {{ service.location|tojson }};
+  let claimDeadline = {{ snapshot.claim_deadline_at|tojson }}, refreshing = false, pollTimer;
+  const notifyButton = el('enable-notifications');
+  if ('Notification' in window && window.isSecureContext) {
+    notifyButton.hidden = Notification.permission !== 'default';
+    notifyButton.addEventListener('click', async () => {
+      try { notifyButton.hidden = (await Notification.requestPermission()) !== 'default'; } catch (err) { console.warn(err); }
+    });
+  }
+  function notifyCalled() {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification("It's your turn!", {body:'Your BiteLine ticket has been called.'}); } catch (err) { console.warn(err); }
     }
   }
-
-  if (["waiting", "called"].includes(lastStatus)) {
-    pollTimer = setInterval(refreshStatus, 10000);
-    refreshStatus();
+  function updateCountdown() {
+    el('claim-period').hidden = lastStatus !== 'called' || !claimDeadline;
+    if (el('claim-period').hidden) return;
+    const seconds = Math.max(0, Math.ceil((Date.parse(claimDeadline)-Date.now())/1000));
+    setText(el('claim-countdown'),`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`);
+    setText(el('claim-message'),seconds ? 'Please claim your food before the deadline.' : 'Claiming period expired. Staff may mark you as no-show.');
   }
+  const countdownTimer = setInterval(updateCountdown,1000); updateCountdown();
+  async function refreshStatus() {
+    if (refreshing) return; refreshing = true;
+    try {
+      const res = await fetch(statusUrl,{cache:'no-store'});
+      if (res.status === 404) { clearInterval(pollTimer); clearInterval(countdownTimer); location.reload(); return; }
+      if (!res.ok) return;
+      const data = await res.json(); if (!Object.hasOwn(statusLabels,data.status)) return;
+      if (lastStatus !== 'called' && data.status === 'called') notifyCalled();
+      const changed = data.status !== lastStatus || data.ahead !== lastAhead || eventLocation !== data.event.location;
+      lastStatus = data.status; lastAhead = data.ahead; claimDeadline = data.claim_deadline_at; eventLocation = data.event.location;
+      updateCountdown();
+      const active = ['waiting','called'].includes(data.status);
+      el('queue-progress').hidden = data.status !== 'waiting'; el('ticket-progress').value = data.progress;
+      setText(el('now-called'),data.called.length ? 'Called: '+data.called.map(n=>'#'+String(n).padStart(3,'0')).join(', ') : 'No ticket currently called');
+      setText(el('ticket-live-label'),active ? 'Updates every 10s' : 'Closed');
+      for (const [id,value] of [['ticket-event-name',data.event.name],['ticket-event-service',data.event.name],['ticket-event-location',eventLocation],['ticket-event-schedule',data.event.schedule],['leaveModalLabel',`Leave ${data.event.name}?`]]) setText(el(id),value);
+      if (!changed) return;
+      setText(el('ticket-instructions'),data.status === 'called' ? `Go to the serving table and show your ticket. Event location: ${eventLocation}.` : 'Keep this page open for status updates.');
+      setText(el('ticket-status'),statusLabels[data.status]); el('ticket-status').className = `badge status status-${data.status}`;
+      const messages = {waiting:data.ahead===0 ? "You're next!" : data.ahead===1 ? '1 person ahead of you' : `${data.ahead} people ahead of you`,called:"It's your turn. Go to the serving table now.",served:"You've been served. Enjoy!",left:'You have left this queue.','no-show':'You are no longer in this queue.'};
+      setText(el('queue-position'),messages[data.status]);
+      const dialog = el('leaveModal'), actions = el('active-ticket-actions'), closed = el('closed-ticket-actions');
+      const focused = actions.contains(document.activeElement) || (dialog && dialog.contains(document.activeElement));
+      actions.hidden = !active; closed.hidden = active;
+      if (!active) {
+        const link = closed.querySelector('a'), modal = dialog && window.bootstrap && bootstrap.Modal.getInstance(dialog);
+        if (modal && dialog.classList.contains('show')) { if (focused) dialog.addEventListener('hidden.bs.modal',()=>link.focus(),{once:true}); modal.hide(); }
+        else if (focused) link.focus();
+        clearInterval(pollTimer); clearInterval(countdownTimer);
+      }
+    } catch (err) { console.warn('Could not refresh status',err); } finally { refreshing = false; }
+  }
+  if (['waiting','called'].includes(lastStatus)) { pollTimer = setInterval(refreshStatus,10000); refreshStatus(); }
+  else clearInterval(countdownTimer);
 </script>
 {% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Manage services · BiteLine{% endblock %}
+{% block content %}
+<header class="mb-4"><p class="kicker">Organizer view</p><h1 class="display-6">Manage services</h1><p>Create and manage campus food events.</p><a href="{{ url_for('staff_dashboard') }}">&larr; Back to staff dashboard</a></header>
+<section class="panel mb-4" aria-labelledby="create-heading"><h2 id="create-heading" class="h4">Create new event</h2>
+  <form method="post" action="{{ url_for('save_event') }}">{% set s = none %}{% set prefix = 'create' %}{% include '_service_fields.html' %}<button type="submit" class="btn btn-primary mt-3">Create event</button></form>
+</section>
+<section aria-labelledby="services-heading"><h2 id="services-heading" class="h4 mb-3">Existing events</h2>
+  {% for s in services %}{% set prefix = 'event-' ~ s.id %}{% set count = ticket_counts.get(s.id,0) %}
+  <article class="panel mb-4"><div class="d-flex justify-content-between align-items-start gap-3"><h3 class="h5">{{ s.name }}</h3><span class="badge status {{ 'status-served' if s.is_active else 'status-no-show' }}">{{ 'Active' if s.is_active else 'Inactive' }}</span></div>
+    <p class="small text-body-secondary">{{ s.total_portions }} portions · {{ s.grace_period_minutes }}-minute claiming period · {{ count }} ticket{{ 's' if count != 1 else '' }}</p>
+    <form method="post" action="{{ url_for('save_event',service_id=s.id) }}">{% include '_service_fields.html' %}<button type="submit" class="btn btn-primary mt-3">Save changes</button></form><hr>
+    <div class="d-flex flex-wrap gap-2 align-items-center"><a class="btn btn-outline-secondary" href="{{ url_for('staff_dashboard',service_id=s.id) }}">View queue</a><form method="post" action="{{ url_for('service_delete',service_id=s.id) }}" data-confirm="Permanently delete {{ s.name }}? This cannot be undone."><button type="submit" class="btn btn-outline-danger" {% if count %}disabled{% endif %}>Delete event</button></form></div>
+    {% if count %}<p class="small text-body-secondary mt-2 mb-0">This event has existing tickets and cannot be deleted. Turn it off instead.</p>{% endif %}
+  </article>{% else %}<div class="panel"><p class="mb-0">No food events have been created yet.</p></div>{% endfor %}
+</section>
+{% endblock %}

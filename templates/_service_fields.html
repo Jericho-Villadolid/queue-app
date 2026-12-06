@@ -1,0 +1,11 @@
+<div class="row g-3">
+  {% for field,label,value,limit in [('name','Event name',s.name if s else '',120),('host','Organizer',s.organizer if s else '',120),('location','Location',s.location if s else '',200),('food','Food description',s.food_description if s else '',200)] %}
+  <div class="col-md-6"><label class="form-label" for="{{ prefix }}-{{ field }}">{{ label }}</label><input class="form-control" id="{{ prefix }}-{{ field }}" name="{{ field }}" value="{{ value }}" maxlength="{{ limit }}" required></div>
+  {% endfor %}
+  <div class="col-md-6"><label class="form-label" for="{{ prefix }}-capacity">Total portions</label><input class="form-control" type="number" id="{{ prefix }}-capacity" name="capacity" min="1" max="2147483647" value="{{ s.total_portions if s else '' }}" required></div>
+  <div class="col-md-6"><label class="form-label" for="{{ prefix }}-grace">Claiming period (minutes)</label><input class="form-control" type="number" id="{{ prefix }}-grace" name="grace_period_minutes" min="1" max="60" value="{{ s.grace_period_minutes if s else 5 }}" required></div>
+  {% for field,label,value in [('start','Registration opens (PHT)',s.opens_at|datetime_input if s else ''),('end','Registration closes (PHT)',s.closes_at|datetime_input if s else '')] %}
+  <div class="col-md-6"><label class="form-label" for="{{ prefix }}-{{ field }}">{{ label }}</label><input class="form-control" type="datetime-local" id="{{ prefix }}-{{ field }}" name="{{ field }}" value="{{ value }}" required></div>
+  {% endfor %}
+  <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="{{ prefix }}-active" name="is_active" {% if not s or s.is_active %}checked{% endif %}><label class="form-check-label" for="{{ prefix }}-active">Accept new registrations</label></div><p class="small text-body-secondary mt-2 mb-0">Turning an event off hides it from students without deleting existing tickets.</p></div>
+</div>

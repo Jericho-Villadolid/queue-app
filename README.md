@@ -258,3 +258,10 @@ After installing or changing the interface, verify the following locally:
 - Full accessibility conformance and final real-user usability results must be verified separately.
 
 This project is intended for local development and classroom demonstrations, not production use.
+
+### Authentication and authorization
+
+Staff routes are currently accessible without authentication.
+This is a temporary development limitation scheduled for Week 11.
+
+Tracked in: #4
