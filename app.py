@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from models import Service, Ticket, User, db
 from queries import (waiting_list, queue_position, daily_summary,
                      services_today, food_distribution, call_next as call_next_ticket)
+from api import api
 
 load_dotenv()
 app = Flask(__name__)
@@ -20,6 +21,7 @@ app.config.update(SQLALCHEMY_DATABASE_URI=os.environ["DATABASE_URL"],
                   SQLALCHEMY_ECHO=os.environ.get("SQLALCHEMY_ECHO") == "1")
 db.init_app(app)
 migrate = Migrate(app, db)
+app.register_blueprint(api)
 CAMPUS_TZ = timezone(timedelta(hours=8))
 ACTIVE_STATUSES = ("waiting", "called")
 ALLOCATED_STATUSES = (*ACTIVE_STATUSES, "served")
