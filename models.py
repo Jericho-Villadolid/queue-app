@@ -50,7 +50,7 @@ class Service(db.Model):
 class Ticket(db.Model):
     __tablename__ = "tickets"
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("services.id", ondelete="RESTRICT"))
     ticket_number: Mapped[int] = mapped_column()
     status: Mapped[str] = mapped_column(String(20), default="waiting", server_default="waiting")
@@ -70,4 +70,7 @@ class Ticket(db.Model):
         CheckConstraint("status <> 'waiting' OR called_at IS NULL", name="ck_tickets_waiting_status"),
         Index("uq_ticket_user_service_active", "user_id", "service_id", unique=True,
               postgresql_where=text("status IN ('waiting', 'called')")),
+        Index("ix_tickets_waiting", "service_id", "created_at", "id",
+              postgresql_where=text("status = 'waiting'")),
+        Index("ix_tickets_created_at", "created_at"),
     )
