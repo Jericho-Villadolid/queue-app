@@ -83,7 +83,7 @@ h1, h2, h3, .hero-title, .panel-title { font-family: "Source Serif 4", Georgia, 
 .alert-dismissible { padding-right: 4rem; }
 .alert-dismissible .btn-close { padding: 0; top: .25rem; right: .25rem; }
 .table-responsive { max-width: 100%; }
-.ticket-head, .ticket-body, .staff-table td { overflow-wrap: anywhere; }
+.panel, .ticket-head, .ticket-body, .staff-table td { overflow-wrap: anywhere; }
 @media (max-width: 767.98px) {
   .navbar .nav-link { min-height: 44px; display: flex; align-items: center; }
   .staff-stat-label { overflow-wrap: anywhere; }

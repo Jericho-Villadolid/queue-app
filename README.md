@@ -9,6 +9,7 @@ Staff members can manage individual events, call students in order, record serve
 ## Project documentation
 
 - [BiteLine requirements](docs/requirements.md)
+- [Week 4 — Validation in Three Layers](docs/week4/validation.md)
 
 ## Features
 
