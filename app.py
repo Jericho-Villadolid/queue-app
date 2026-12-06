@@ -316,5 +316,63 @@ def hello():
     return "Hello, CCC181!"
 
 
+@app.cli.command("seed")
+def seed():
+    """Add BiteLine's starting food events if they do not exist."""
+
+    start = campus_now().replace(
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+    end = start + timedelta(days=1)
+
+    starting = [
+        {
+            "name": "Free Ice Cream: by CCS SC",
+            "organizer": "CCS SC",
+            "location": "To be announced",
+            "food_description": "Ice cream",
+            "total_portions": 50,
+            "opens_at": start,
+            "closes_at": end,
+            "grace_period_minutes": 5,
+        },
+        {
+            "name": "Free Pizza Slices: by CEBA SC",
+            "organizer": "CEBA SC",
+            "location": "To be announced",
+            "food_description": "Pizza slices",
+            "total_portions": 100,
+            "opens_at": start,
+            "closes_at": end,
+            "grace_period_minutes": 5,
+        },
+    ]
+
+    added = 0
+
+    try:
+        for event in starting:
+            exists = db.session.scalar(
+                db.select(Service).filter_by(
+                    name=event["name"]
+                )
+            )
+
+            if exists is None:
+                db.session.add(Service(**event))
+                added += 1
+
+        db.session.commit()
+
+    except IntegrityError:
+        db.session.rollback()
+        raise
+
+    print(f"Services are ready. Added {added} event(s).")
+
+
 if __name__ == "__main__":
     app.run(debug=True)
