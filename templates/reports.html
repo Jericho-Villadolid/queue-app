@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Reports · BiteLine{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+  <a class="btn btn-outline-secondary" href="{{ url_for('staff_dashboard') }}">Staff dashboard</a>
+  <a class="btn btn-outline-secondary" href="{{ url_for('services_list') }}">Manage services</a>
+</div>
+<header class="mb-4"><p class="kicker">Organizer view · Reports</p><h1 class="display-6">Food distribution reports</h1><p>Monitor registrations, waiting times and portion allocation. All dates are in PHT.</p></header>
+
+<section class="panel mb-4" aria-labelledby="daily-heading">
+  <h2 id="daily-heading" class="h4 panel-title">Daily summary</h2>
+  {% if days %}
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Daily registration summary">
+    <table class="table align-middle staff-table mb-0">
+      <caption class="caption-top">The seven most recent registration dates, with current ticket outcomes.</caption>
+      <thead><tr><th scope="col">Day</th><th scope="col">Joined</th><th scope="col">Served</th><th scope="col">No-show</th><th scope="col">Left</th><th scope="col">Served %</th></tr></thead>
+      <tbody>{% for d in days %}<tr><th scope="row">{{ d.day.strftime('%b %d, %Y') }}</th><td>{{ d.joined }}</td><td>{{ d.served }}</td><td>{{ d.no_show }}</td><td>{{ d.left_queue }}</td><td>{{ '%.1f'|format(d.served_pct) }}%</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0">No tickets have been registered yet. Daily summaries will appear here.</p>{% endif %}
+</section>
+
+<section class="panel mb-4" aria-labelledby="today-heading">
+  <h2 id="today-heading" class="h4 panel-title">Today by event</h2>
+  {% if services %}
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Today's event activity">
+    <table class="table align-middle staff-table mb-0">
+      <caption class="caption-top">Today's registrations and average time from joining to being called.</caption>
+      <thead><tr><th scope="col">Food event</th><th scope="col">Tickets</th><th scope="col">Average wait</th></tr></thead>
+      <tbody>{% for s in services %}<tr><th scope="row">{{ s.name }}</th><td>{{ s.tickets }}</td><td>{{ '%.1f'|format(s.avg_wait.total_seconds() / 60) ~ ' min' if s.avg_wait is not none else '—' }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0">No food events have been created yet.</p>{% endif %}
+</section>
+
+<section class="panel mb-4" aria-labelledby="distribution-heading">
+  <h2 id="distribution-heading" class="h4 panel-title">Food distribution by event</h2>
+  <p>Review demand, successful collections and portions available for registration across each event's lifetime.</p>
+  {% if distribution %}
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Food distribution summary">
+    <table class="table align-middle staff-table mb-0">
+      <caption class="caption-top">Portion allocation and recorded ticket outcomes per event.</caption>
+      <thead><tr><th scope="col">Food event</th><th scope="col">Capacity</th><th scope="col">Joined</th><th scope="col">Waiting</th><th scope="col">Called</th><th scope="col">Served</th><th scope="col">No-show</th><th scope="col">Left</th><th scope="col">Allocated</th><th scope="col">Available</th><th scope="col">Collected %</th><th scope="col">Distributed %</th></tr></thead>
+      <tbody>{% for d in distribution %}<tr><th scope="row">{{ d.name }}</th><td>{{ d.total_portions }}</td><td>{{ d.joined }}</td><td>{{ d.waiting }}</td><td>{{ d.called }}</td><td>{{ d.served }}</td><td>{{ d.no_show }}</td><td>{{ d.left_queue }}</td><td>{{ d.allocated }}</td><td>{{ d.available }}</td><td>{{ '%.1f'|format(d.collection_pct) }}%</td><td>{{ '%.1f'|format(d.distribution_pct) }}%</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="small text-body-secondary mt-3 mb-0">Allocated = waiting + called + served. Collected % = served / registrations. Distributed % = served / capacity. Available portions may not be open for registration if the event is closed.</p>
+  {% else %}<p class="mb-0">No food events are available for reporting.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,31 @@
+01 Create test event: expected 201, actual 201 — PASS
+02 Invalid event: expected 422, actual 422 — PASS
+03 List events: expected 200, actual 200 — PASS
+04 Bad event filter: expected 400, actual 400 — PASS
+05 Read event: expected 200, actual 200 — PASS
+06 Missing event: expected 404, actual 404 — PASS
+07 Create first ticket: expected 201, actual 201 — PASS
+08 Invalid ticket: expected 422, actual 422 — PASS
+09 Malformed JSON: expected 400, actual 400 — PASS
+10 Duplicate ticket: expected 409, actual 409 — PASS
+11 Create second ticket: expected 201, actual 201 — PASS
+12 Full event: expected 409, actual 409 — PASS
+13 List filtered tickets: expected 200, actual 200 — PASS
+14 Invalid ticket filter: expected 400, actual 400 — PASS
+15 Read ticket: expected 200, actual 200 — PASS
+16 Missing ticket: expected 404, actual 404 — PASS
+17 Invalid transition: expected 409, actual 409 — PASS
+18 Call next: expected 200, actual 200 — PASS
+19 Serve first ticket: expected 200, actual 200 — PASS
+20 Reject served deletion: expected 409, actual 409 — PASS
+21 Delete waiting ticket: expected 204, actual 204 — PASS
+22 Repeat ticket deletion: expected 404, actual 404 — PASS
+23 Empty queue call: expected 409, actual 409 — PASS
+24 Edit event: expected 200, actual 200 — PASS
+25 Invalid edit: expected 422, actual 422 — PASS
+26 Reject nonempty event deletion: expected 409, actual 409 — PASS
+27 Create disposable event: expected 201, actual 201 — PASS
+28 Delete empty event: expected 204, actual 204 — PASS
+29 Repeat event deletion: expected 404, actual 404 — PASS
+30 Wrong method: expected 405, actual 405 — PASS
+31 Unknown API path: expected 404, actual 404 — PASS
