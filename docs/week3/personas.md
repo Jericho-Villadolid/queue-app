@@ -55,8 +55,8 @@ At 11:30 the free food event opens, and a line of students is already forming at
 
 | Task | Screen | Requirement ID |
 | --- | --- | --- |
-| See the queue in order | Dashboard | FR-01 |
-| Call the next person in queue | Dashboard | FR-02 |
+| See the queue in order | Dashboard | FR-07 |
+| Call the next person in queue | Dashboard | FR-06 |
 | Mark a ticket as served | Dashboard | FR-04 |
 | Mark a ticket as DNA | Dashboard | FR-04 |
 

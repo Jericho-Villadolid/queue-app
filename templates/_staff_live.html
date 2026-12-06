@@ -1,39 +1,30 @@
-<p class="small fw-bold">Registration: {{ summary.state }}{% if summary.state == "Queue closed" %} · Existing tickets can still be served.{% endif %}</p>
+{% macro delete_form(t) %}
+<form method="post" action="{{ url_for('delete_ticket',service_id=selected,ticket_id=t.ticket_number) }}" data-confirm="Permanently delete ticket #{{ t.ticket_number }}? This cannot be undone."><button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete ticket {{ t.ticket_number }}">Delete</button></form>
+{% endmacro %}
+{% macro ticket_table(rows, caption) %}
+<div class="table-responsive" tabindex="0" role="region" aria-label="{{ caption }}"><table class="table align-middle staff-table mb-0"><caption class="caption-top">{{ caption }} All times are in PHT.</caption>
+  <thead><tr><th scope="col">Ticket</th><th scope="col">Student</th><th scope="col">Joined</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+  <tbody>{% for t in rows %}<tr><th scope="row" class="staff-ticket-number">#{{ '%03d'|format(t.ticket_number) }}</th><td>{{ t.user.name }}</td><td>{{ t.created_at|local }}</td><td><span class="badge status status-{{ t.status }}">{{ t.status|capitalize }}</span></td><td>{% if t.status == 'served' %}<span class="small text-body-secondary">Retained</span>{% else %}{{ delete_form(t) }}{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endmacro %}
+<p class="small fw-bold">Registration: {{ summary.state }}{% if summary.state in ('Queue closed','Inactive') %} · Existing tickets can still be served.{% endif %}</p>
 <section class="staff-summary mb-4" aria-label="Queue summary">
   <div class="staff-stat"><p class="staff-stat-label">Available to join</p><p class="staff-stat-number">{{ summary.available }} / {{ summary.capacity }}</p>{% if summary.available <= 5 %}<p class="small fw-bold mb-0">{{ 'Queue full' if not summary.available else 'Running low' }}</p>{% endif %}</div>
-  {% for label, count in [('Waiting',summary.waiting),('Called',summary.called),('Served',summary.served)] %}
-  <div class="staff-stat"><p class="staff-stat-label">{{ label }}</p><p class="staff-stat-number">{{ count }}</p></div>
-  {% endfor %}
+  {% for label,count in [('Waiting',summary.waiting),('Called',summary.called),('Served',summary.served)] %}<div class="staff-stat"><p class="staff-stat-label">{{ label }}</p><p class="staff-stat-number">{{ count }}</p></div>{% endfor %}
 </section>
 <div class="staff-call-next d-flex justify-content-end mb-4">
-  {% if next_ticket %}
-  <form class="call-next-form" method="post" action="{{ url_for('staff_action', service_id=selected, ticket_id=next_ticket.number, action='call') }}">
-    <button type="submit" class="btn btn-primary btn-lg w-100" aria-label="Call next person, ticket {{ next_ticket.number }}">Call next person · #{{ '%03d'|format(next_ticket.number) }}</button>
-  </form>
+  {% if next_ticket %}<form class="call-next-form" method="post" action="{{ url_for('staff_action',service_id=selected,ticket_id=next_ticket.ticket_number,action='call') }}"><button type="submit" class="btn btn-primary btn-lg w-100" aria-label="Call next person, ticket {{ next_ticket.ticket_number }}">Call next person · #{{ '%03d'|format(next_ticket.ticket_number) }}</button></form>
   {% else %}<button type="button" class="btn btn-primary btn-lg" disabled>Call next person</button>{% endif %}
 </div>
 <div class="staff-layout">
-  <section class="panel serving-panel" aria-labelledby="serving-heading">
-    <h2 id="serving-heading" class="h4 panel-title">Now serving</h2>
-    {% for t in called_tickets or ([next_ticket] if next_ticket else []) %}
-    <div class="serving-ticket text-center">
-      <p class="small fw-bold">{{ 'Called' if t.status == 'called' else 'Next waiting ticket' }}</p>
-      <p class="serving-number">#{{ '%03d'|format(t.number) }}</p><p class="fw-bold">{{ t.name }}</p>
-      <form method="post" action="{{ url_for('staff_action', service_id=selected, ticket_id=t.number, action='serve') }}"><button type="submit" class="btn btn-success w-100 mb-3" aria-label="Mark as served, ticket {{ t.number }}" {% if t.status != 'called' %}disabled{% endif %}>Mark as served</button></form>
-      <form method="post" action="{{ url_for('staff_action', service_id=selected, ticket_id=t.number, action='no-show') }}"><button type="submit" class="btn btn-outline-danger w-100" aria-label="Mark as no-show, ticket {{ t.number }}" {% if t.status != 'called' %}disabled{% endif %}>Mark as no-show</button></form>
-    </div>
-    {% else %}<p>No active tickets.</p>{% endfor %}
-    <p class="small text-body-secondary mt-3 mb-0">Only called tickets can be served or marked as no-show.</p>
+  <section class="panel serving-panel" aria-labelledby="serving-heading"><h2 id="serving-heading" class="h4 panel-title">Now serving</h2>
+    {% for t in called_tickets or ([next_ticket] if next_ticket else []) %}<div class="serving-ticket text-center">
+      <p class="small fw-bold">{{ 'Called' if t.status == 'called' else 'Next waiting ticket' }}</p><p class="serving-number">#{{ '%03d'|format(t.ticket_number) }}</p><p class="fw-bold">{{ t.user.name }}</p><p class="small text-body-secondary">Joined {{ t.created_at|local }} (PHT)</p>
+      {% if t.status == 'called' %}<p class="small">Claim before: <strong>{{ t.claim_deadline_at|local }} (PHT)</strong></p><p class="small {{ 'text-body-secondary' if t.claim_deadline_at > now else 'text-danger' }}">{{ 'Claiming period is still active.' if t.claim_deadline_at > now else 'Claiming period expired.' }}</p>{% endif %}
+      <form method="post" action="{{ url_for('staff_action',service_id=selected,ticket_id=t.ticket_number,action='serve') }}"><button type="submit" class="btn btn-success w-100 mb-3" aria-label="Mark as served, ticket {{ t.ticket_number }}" {% if t.status != 'called' %}disabled{% endif %}>Mark as served</button></form>
+      <form method="post" action="{{ url_for('staff_action',service_id=selected,ticket_id=t.ticket_number,action='no-show') }}"><button type="submit" class="btn btn-outline-danger w-100" aria-label="Mark as no-show, ticket {{ t.ticket_number }}" {% if t.status != 'called' or not t.claim_deadline_at or t.claim_deadline_at > now %}disabled{% endif %}>Mark as no-show</button></form>
+    </div>{% else %}<p>No active tickets.</p>{% endfor %}<p class="small text-body-secondary mt-3 mb-0">No-show is allowed only after the claiming deadline.</p>
   </section>
-  <section class="panel queue-panel" aria-labelledby="queue-heading">
-    <h2 id="queue-heading" class="h4 panel-title">Live queue</h2>
-    {% if queue %}
-    <div class="table-responsive" tabindex="0" role="region" aria-label="Active queue table, horizontally scrollable">
-      <table class="table align-middle staff-table mb-0"><caption class="caption-top">Waiting and called tickets, ordered by ticket number.</caption>
-        <thead><tr><th scope="col">Ticket</th><th scope="col">Student</th><th scope="col">Status</th></tr></thead>
-        <tbody>{% for t in queue %}<tr><th scope="row" class="staff-ticket-number">#{{ '%03d'|format(t.number) }}</th><td>{{ t.name }}</td><td><span class="badge status status-{{ t.status }}">{{ t.status|capitalize }}</span></td></tr>{% endfor %}</tbody>
-      </table>
-    </div>
-    {% else %}<div class="staff-empty text-center py-4"><h3 class="h5">You're all caught up!</h3><p class="mb-0">No active tickets for this event.</p></div>{% endif %}
-  </section>
+  <section class="panel queue-panel" aria-labelledby="queue-heading"><h2 id="queue-heading" class="h4 panel-title">Live queue</h2>{% if queue %}{{ ticket_table(queue,'Waiting and called tickets, ordered by joining time.') }}{% else %}<div class="staff-empty text-center py-4"><h3 class="h5">You're all caught up!</h3><p class="mb-0">No active tickets for this event.</p></div>{% endif %}</section>
 </div>
+<section class="panel mt-4" aria-labelledby="history-heading"><h2 id="history-heading" class="h4">Ticket history</h2>{% if history %}{{ ticket_table(history,'Completed and cancelled tickets.') }}{% else %}<p class="mb-0">No completed or cancelled tickets.</p>{% endif %}</section>

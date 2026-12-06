@@ -6,6 +6,11 @@ BiteLine is a Flask web application developed for CCC181 that helps students joi
 
 Staff members can manage individual events, call students in order, record served and no-show tickets, and monitor food availability through a responsive dashboard.
 
+## Project documentation
+
+- [BiteLine requirements](docs/requirements.md)
+- [Week 4 — Validation in Three Layers](docs/week4/validation.md)
+
 ## Features
 
 ### Students
@@ -254,3 +259,10 @@ After installing or changing the interface, verify the following locally:
 - Full accessibility conformance and final real-user usability results must be verified separately.
 
 This project is intended for local development and classroom demonstrations, not production use.
+
+### Authentication and authorization
+
+Staff routes are currently accessible without authentication.
+This is a temporary development limitation scheduled for Week 11.
+
+Tracked in: #4

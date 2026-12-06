@@ -1,97 +1,86 @@
 {% extends "base.html" %}
 {% block title %}Join the queue · BiteLine{% endblock %}
 {% block content %}
-<header class="mb-4">
-  <p class="kicker">For students</p>
-  <h1 class="display-5">Find free food on campus.</h1>
-  <p>Join a virtual queue, then show up when it’s your turn.</p>
-</header>
+<header class="mb-4"><p class="kicker">For students</p><h1 class="display-5">Find free food on campus.</h1><p>Join a virtual queue, then show up when it’s your turn.</p></header>
+{% if not selected %}
+<div class="panel"><h2 class="h4">No food events available</h2><p>Please check again later for upcoming campus food events.</p></div>
+{% else %}
 <div class="event-layout">
   <section aria-labelledby="events-heading">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <h2 id="events-heading" class="h4 mb-0">Food events</h2><span id="event-total">{{ services|length }} events</span>
-    </div>
+    <div class="d-flex justify-content-between align-items-center mb-3"><h2 id="events-heading" class="h4 mb-0">Food events</h2><span id="event-total">{{ services|length }} events</span></div>
     <div class="event-list" id="event-list">
       {% for s in services %}
       <a class="event-option {% if s.id == selected.id %}event-selected{% endif %}" href="{{ url_for('join_form', service_id=s.id) }}" {% if s.id == selected.id %}aria-current="true"{% endif %}>
-        <div><span class="small fw-bold" data-event-state="{{ s.id }}">{{ s.state }}</span>
-          <h3 class="h5 my-2" data-event-name="{{ s.id }}">{{ s.name }}</h3>
-          <p class="small mb-1"><span data-event-location="{{ s.id }}">{{ s.location }}</span> · <span data-event-schedule="{{ s.id }}">{{ s.schedule }}</span></p><span data-event-count="{{ s.id }}">{{ s.available }} of {{ s.capacity }} portions available</span>
-        </div><span aria-hidden="true">→</span>
+        <div><span class="small fw-bold" data-event-state="{{ s.id }}">{{ s.state }}</span><h3 class="h5 my-2" data-event-name="{{ s.id }}">{{ s.name }}</h3>
+          <p class="small mb-1"><span data-event-location="{{ s.id }}">{{ s.location }}</span> · <span data-event-schedule="{{ s.id }}">{{ s.schedule }}</span></p>
+          <span data-event-count="{{ s.id }}">{{ s.available }} of {{ s.capacity }} portions available</span></div><span aria-hidden="true">→</span>
       </a>
       {% endfor %}
     </div>
   </section>
   <section class="panel event-detail" aria-labelledby="selected-heading">
     <p class="kicker" data-event-state="{{ selected.id }}">{{ selected.state }}</p>
-    <h2 id="selected-heading" data-event-name="{{ selected.id }}">{{ selected.name }}</h2>
-    <p>Hosted by <span id="selected-host">{{ selected.host }}</span></p>
-    <dl class="event-facts"><dt>What's available</dt><dd id="selected-food">{{ selected.food }}</dd><dt>Location</dt><dd><span data-event-location="{{ selected.id }}">{{ selected.location }}</span></dd><dt>Date and time</dt><dd data-event-schedule="{{ selected.id }}">{{ selected.schedule }}</dd><dt>Available to join</dt><dd data-event-count="{{ selected.id }}">{{ selected.available }} of {{ selected.capacity }} portions available</dd></dl>
+    <h2 id="selected-heading" data-event-name="{{ selected.id }}">{{ selected.name }}</h2><p>Hosted by <span id="selected-host">{{ selected.host }}</span></p>
+    <dl class="event-facts">
+      <dt>What's available</dt><dd id="selected-food">{{ selected.food }}</dd>
+      <dt>Location</dt><dd data-event-location="{{ selected.id }}">{{ selected.location }}</dd>
+      <dt>Date and time</dt><dd data-event-schedule="{{ selected.id }}">{{ selected.schedule }}</dd>
+      <dt>Available to join</dt><dd data-event-count="{{ selected.id }}">{{ selected.available }} of {{ selected.capacity }} portions available</dd>
+    </dl>
     <p class="small text-body-secondary">Each ticket takes one portion. Leaving or being marked no-show makes it available again.</p>
-    <form method="post" action="{{ url_for('join') }}" novalidate id="join-form" data-service="{{ selected.id }}" data-can-join="{{ selected.can_join|tojson }}" data-event-state="{{ selected.state }}">
+    <form method="post" action="{{ url_for('join') }}" id="join-form" data-service="{{ selected.id }}" data-can-join="{{ selected.can_join|tojson }}" data-event-state="{{ selected.state }}">
       <input type="hidden" name="service_id" value="{{ selected.id }}">
       {% if errors.service_id %}<p class="text-danger" role="alert">{{ errors.service_id }}</p>{% endif %}
       {% for field, label, type, autocomplete in [('name','Your name','text','name'),('email','Email address','email','email')] %}
-      <div class="mb-3">
-        <label for="{{ field }}" class="form-label">{{ label }}</label>
-        <input id="{{ field }}" name="{{ field }}" type="{{ type }}" autocomplete="{{ autocomplete }}" required class="form-control {% if errors.get(field) %}is-invalid{% endif %}" value="{{ form.get(field,'') }}" {% if errors.get(field) %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}>
+      <div class="mb-3"><label for="{{ field }}" class="form-label">{{ label }}</label>
+        <input id="{{ field }}" name="{{ field }}" type="{{ type }}" autocomplete="{{ autocomplete }}" maxlength="120" required class="form-control {% if errors.get(field) %}is-invalid{% endif %}" value="{{ form.get(field,'') }}" {% if errors.get(field) %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}>
         {% if errors.get(field) %}<div id="{{ field }}-error" class="invalid-feedback">{{ errors[field] }}</div>{% endif %}
       </div>
       {% endfor %}
-      <div class="join-action">
-        <button type="submit" class="btn btn-primary btn-lg w-100" data-join-label="Join {{ selected.food }} queue" {% if not selected.can_join %}disabled{% endif %}>{{ ('Join ' ~ selected.food ~ ' queue') if selected.can_join else selected.state }}</button>
-        <p class="small text-body-secondary text-center mt-2 mb-0">You can leave the queue at any time.</p>
-      </div>
-    </form>
-    <p id="event-update" class="small mt-2 mb-0" role="status"></p>
+      <div class="join-action"><button type="submit" class="btn btn-primary btn-lg w-100" data-join-label="Join {{ selected.food }} queue" {% if not selected.can_join %}disabled{% endif %}>{{ 'Join ' ~ selected.food ~ ' queue' if selected.can_join else selected.state }}</button>
+        <p class="small text-body-secondary text-center mt-2 mb-0">You can leave the queue at any time.</p></div>
+    </form><p id="event-update" class="small mt-2 mb-0" role="status"></p>
   </section>
 </div>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
-  const eventStatusUrl = {{ url_for('events_status')|tojson }};
-  const selectedEvent = {{ selected.id|tojson }};
-  let previousAvailable = {{ selected.available|tojson }};
-  let previousState = {{ selected.state|tojson }};
-  const joinPage = {{ url_for("join_form")|tojson }};
+  const eventStatusUrl = {{ url_for('events_status', active_only=1)|tojson }};
+  const selectedEvent = {{ (selected.id if selected else none)|tojson }};
+  const joinPage = {{ url_for('join_form')|tojson }};
+  let previousAvailable = {{ (selected.available if selected else none)|tojson }};
+  let previousState = {{ (selected.state if selected else none)|tojson }};
   startPolling(async () => {
-    const res = await fetch(eventStatusUrl, {cache: 'no-store'});
+    const res = await fetch(eventStatusUrl, {cache:'no-store'});
     if (!res.ok) throw Error('Status unavailable');
     const data = await res.json();
+    const ids = new Set(data.services.map(s => String(s.id)));
+    if (selectedEvent === null) { if (ids.size) location.replace(joinPage); return; }
+    if (!ids.has(String(selectedEvent))) { location.replace(joinPage); return; }
+    document.querySelectorAll('#event-list .event-option').forEach(card => {
+      if (!ids.has(card.querySelector('[data-event-name]').dataset.eventName)) card.remove();
+    });
     setText(document.getElementById('event-total'), `${data.services.length} events`);
     for (const s of data.services) {
       if (!document.querySelector(`[data-event-name="${s.id}"]`)) {
-        const card = document.createElement('a');
-        card.className = 'event-option';
-        card.href = joinPage + '?service_id=' + encodeURIComponent(s.id);
-        const content = document.createElement('div');
-        for (const [tag, key, cls] of [['span','state','small fw-bold'],['h3','name','h5 my-2'],['p','location','small mb-1'],['p','schedule','small mb-1'],['span','count','']]) {
-          const el = document.createElement(tag);
-          el.setAttribute('data-event-' + key, s.id);
-          el.className = cls;
-          content.append(el);
+        const card = document.createElement('a'), content = document.createElement('div');
+        card.className = 'event-option'; card.href = joinPage + '?service_id=' + encodeURIComponent(s.id);
+        for (const [tag,key,cls] of [['span','state','small fw-bold'],['h3','name','h5 my-2'],['p','location','small mb-1'],['p','schedule','small mb-1'],['span','count','']]) {
+          const el = document.createElement(tag); el.setAttribute('data-event-' + key,s.id); el.className = cls; content.append(el);
         }
-        const arrow = document.createElement('span');
-        arrow.setAttribute('aria-hidden', 'true');
-        arrow.textContent = '→';
-        card.append(content, arrow);
-        document.getElementById('event-list').append(card);
+        const arrow = document.createElement('span'); arrow.setAttribute('aria-hidden','true'); arrow.textContent = '→';
+        card.append(content,arrow); document.getElementById('event-list').append(card);
       }
-      for (const key of ['name','location','schedule']) document.querySelectorAll(`[data-event-${key}="${s.id}"]`).forEach(el => setText(el, s[key]));
-      document.querySelectorAll(`[data-event-count="${s.id}"]`).forEach(el => setText(el, `${s.available} of ${s.capacity} portions available`));
-      document.querySelectorAll(`[data-event-state="${s.id}"]`).forEach(el => setText(el, s.state));
+      for (const key of ['name','location','schedule','state']) document.querySelectorAll(`[data-event-${key}="${s.id}"]`).forEach(el => setText(el,s[key]));
+      document.querySelectorAll(`[data-event-count="${s.id}"]`).forEach(el => setText(el,`${s.available} of ${s.capacity} portions available`));
       if (s.id === selectedEvent && !joinForm.hasAttribute('aria-busy')) {
         const button = joinForm.querySelector('button[type=submit]');
-        setText(document.getElementById('selected-host'), s.host);
-        setText(document.getElementById('selected-food'), s.food);
-        button.dataset.joinLabel = `Join ${s.food} queue`;
-        joinForm.dataset.canJoin = String(s.can_join);
-        joinForm.dataset.eventState = s.state;
-        button.disabled = !s.can_join;
-        setText(button, s.can_join ? button.dataset.joinLabel : s.state);
-        if (s.available !== previousAvailable || s.state !== previousState) setText(document.getElementById('event-update'), `${s.state}. ${s.available} portions available.`);
-        previousAvailable = s.available;
-        previousState = s.state;
+        setText(document.getElementById('selected-host'),s.host); setText(document.getElementById('selected-food'),s.food);
+        button.dataset.joinLabel = `Join ${s.food} queue`; joinForm.dataset.canJoin = String(s.can_join); joinForm.dataset.eventState = s.state;
+        button.disabled = !s.can_join; setText(button,s.can_join ? button.dataset.joinLabel : s.state);
+        if (s.available !== previousAvailable || s.state !== previousState) setText(document.getElementById('event-update'),`${s.state}. ${s.available} portions available.`);
+        previousAvailable = s.available; previousState = s.state;
       }
     }
   });

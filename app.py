@@ -1,139 +1,188 @@
-"""CCC181: BiteLine, a virtual queue for free food on campus.
-
-Run it with:
-    flask --app app run --debug
-then open http://127.0.0.1:5000
-"""
-from threading import Lock
+"""BiteLine — PostgreSQL-backed campus food queues."""
+import os
+import re
 from datetime import datetime, timedelta, timezone
-
+from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask_migrate import Migrate
+from sqlalchemy import and_, func, or_
+from sqlalchemy.orm import joinedload
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert
+from models import Service, Ticket, User, db
 
+load_dotenv()
 app = Flask(__name__)
-app.secret_key = "dev-only-change-me"  # Week 11 moves this into an environment variable
-queue_lock = Lock()
-
-# Campus schedules use Philippine Standard Time (UTC+08:00).
+app.secret_key = "dev-only-change-me"  # Week 11: move to environment
+app.config.update(SQLALCHEMY_DATABASE_URI=os.environ["DATABASE_URL"],
+                  SQLALCHEMY_TRACK_MODIFICATIONS=False,
+                  SQLALCHEMY_ECHO=os.environ.get("SQLALCHEMY_ECHO") == "1")
+db.init_app(app)
+migrate = Migrate(app, db)
 CAMPUS_TZ = timezone(timedelta(hours=8))
+ACTIVE_STATUSES = ("waiting", "called")
+ALLOCATED_STATUSES = (*ACTIVE_STATUSES, "served")
+
 
 def campus_now():
     return datetime.now(CAMPUS_TZ)
 
-# Demo events are open today; real schedules can be set in Staff settings.
-DEMO_START = campus_now().replace(hour=0, minute=0, second=0, microsecond=0)
-DEMO_END = DEMO_START + timedelta(days=1)
 
-TICKETS = [
-    {"number": 1, "name": "Ana", "email": "ana@school.edu", "service_id": 1, "status": "waiting"},
-    {"number": 1, "name": "Ben", "email": "ben@school.edu", "service_id": 2, "status": "waiting"},
-]
+@app.template_filter("local")
+def local_time(value):
+    return value.astimezone(CAMPUS_TZ).strftime("%b %d, %I:%M %p") if value else ""
 
-SERVICES = [
-    {"id": 1, "name": "Free Ice Cream: by CCS SC", "capacity": 50, "host": "CCS SC", "food": "Ice cream", "location": "To be announced", "start": DEMO_START.isoformat(), "end": DEMO_END.isoformat()},
-    {"id": 2, "name": "Free Pizza Slices: by CEBA SC", "capacity": 100, "host": "CEBA SC", "food": "Pizza slices", "location": "To be announced", "start": DEMO_START.isoformat(), "end": DEMO_END.isoformat()},
-]
+
+@app.template_filter("datetime_input")
+def datetime_input(value):
+    return value.astimezone(CAMPUS_TZ).strftime("%Y-%m-%dT%H:%M") if value else ""
 
 
 def find_ticket(service_id, ticket_id):
-    return next((t for t in TICKETS
-                 if t["service_id"] == service_id and t["number"] == ticket_id), None)
+    if not (1 <= service_id <= 2147483647 and 1 <= ticket_id <= 2147483647):
+        return None
+    return db.session.scalar(db.select(Ticket).where(Ticket.service_id == service_id,
+                                                    Ticket.ticket_number == ticket_id))
 
 
-# Call these helpers while holding queue_lock.
+def lock_service(service_id):
+    if not 1 <= service_id <= 2147483647:
+        abort(404)
+    service = db.session.scalar(db.select(Service).where(Service.id == service_id).with_for_update())
+    if service is None:
+        abort(404)
+    return service
+
+
+def lock_ticket(service_id, ticket_id):
+    if not 1 <= ticket_id <= 2147483647:
+        abort(404)
+    t = db.session.scalar(db.select(Ticket).where(Ticket.service_id == service_id,
+                                                Ticket.ticket_number == ticket_id).with_for_update())
+    if t is None:
+        abort(404)
+    return t
+
+
+def all_services():
+    return db.session.scalars(db.select(Service).order_by(Service.id)).all()
+
+
+def active_services():
+    return db.session.scalars(db.select(Service).where(Service.is_active.is_(True)).order_by(Service.id)).all()
+
+
 def service_summary(service, now=None):
-    tickets = [t for t in TICKETS if t["service_id"] == service["id"]]
-    counts = {status: sum(t["status"] == status for t in tickets)
-              for status in ("waiting", "called", "served")}
-    # Waiting, called and served tickets each consume one portion.
-    # Cancelled/no-show tickets release their portion.
-    taken = counts["waiting"] + counts["called"] + counts["served"]
-    available = max(0, service["capacity"] - taken)
     now = now or campus_now()
-    start = datetime.fromisoformat(service["start"])
-    end = datetime.fromisoformat(service["end"])
-    state = "Upcoming" if now < start else "Queue closed" if now >= end else "Queue full" if available == 0 else "Queue open"
-    schedule = f"{start.strftime('%b %d, %Y · %I:%M %p')} – {end.strftime('%b %d, %Y · %I:%M %p')} (PHT)"
-    return {**service, **counts, "available": available, "taken": taken,
-            "state": state, "can_join": state == "Queue open", "schedule": schedule,
-            "start_local": start.strftime('%Y-%m-%dT%H:%M'),
-            "end_local": end.strftime('%Y-%m-%dT%H:%M')}
+    counts = dict.fromkeys(("waiting", "called", "served", "no-show", "left"), 0)
+    counts.update(dict(db.session.execute(db.select(Ticket.status, func.count(Ticket.id))
+                  .where(Ticket.service_id == service.id).group_by(Ticket.status)).all()))
+    taken = sum(counts[s] for s in ALLOCATED_STATUSES)
+    available = max(0, service.total_portions - taken)
+    start, end = (service.opens_at.astimezone(CAMPUS_TZ), service.closes_at.astimezone(CAMPUS_TZ))
+    if not service.is_active:
+        state = "Inactive"
+    elif now < start:
+        state = "Upcoming"
+    elif now >= end:
+        state = "Queue closed"
+    elif available == 0:
+        state = "Queue full"
+    else:
+        state = "Queue open"
+    return dict(id=service.id, name=service.name, host=service.organizer, food=service.food_description,
+                location=service.location, capacity=service.total_portions, start=start.isoformat(),
+                end=end.isoformat(), start_local=datetime_input(start), end_local=datetime_input(end),
+                schedule=f"{start:%b %d, %Y · %I:%M %p} – {end:%b %d, %Y · %I:%M %p} (PHT)",
+                grace_period_minutes=service.grace_period_minutes, is_active=service.is_active,
+                taken=taken, available=available, state=state, can_join=state == "Queue open", **counts)
 
 
-def event_summaries():
+def event_summaries(active_only=False):
     now = campus_now()
-    return [service_summary(s, now) for s in SERVICES]
+    return [service_summary(s, now) for s in (active_services() if active_only else all_services())]
 
 
 def render_join(form, errors=None, status=200):
-    with queue_lock:
-        services = event_summaries()
-    selected = next((s for s in services if str(s["id"]) == str(form.get("service_id"))), services[0])
-    return render_template("join.html", services=services, selected=selected,
-                           form=form, errors=errors or {}), status
+    services = event_summaries(active_only=True)
+    selected = next((s for s in services if str(s["id"]) == str(form.get("service_id"))),
+                    services[0] if services else None)
+    return render_template("join.html", services=services, selected=selected, form=form, errors=errors or {}), status
+
+
+def earlier_ticket_condition(t):
+    return and_(Ticket.service_id == t.service_id, or_(Ticket.created_at < t.created_at,
+                and_(Ticket.created_at == t.created_at, Ticket.id < t.id)))
+
+
+def people_ahead(t):
+    if t.status != "waiting":
+        return 0
+    return db.session.scalar(db.select(func.count()).select_from(Ticket).where(
+        earlier_ticket_condition(t), Ticket.status.in_(ACTIVE_STATUSES)))
 
 
 def ticket_snapshot(t):
-    earlier = [x for x in TICKETS if x["service_id"] == t["service_id"]
-               and x["number"] < t["number"]]
-    ahead = sum(x["status"] in ("waiting", "called") for x in earlier)
-    called = sorted(x["number"] for x in TICKETS if x["service_id"] == t["service_id"] and x["status"] == "called")
-    return {"status": t["status"], "ahead": ahead, "called": called,
-            "event": service_summary(next(s for s in SERVICES if s["id"] == t["service_id"])),
-            "progress": round(100 * (len(earlier) - ahead) / len(earlier)) if earlier else 100}
+    ahead = people_ahead(t)
+    earlier = db.session.scalar(db.select(func.count()).select_from(Ticket).where(earlier_ticket_condition(t)))
+    called = db.session.scalars(db.select(Ticket.ticket_number).where(
+        Ticket.service_id == t.service_id, Ticket.status == "called").order_by(Ticket.ticket_number)).all()
+    return dict(status=t.status, ahead=ahead, called=list(called), event=service_summary(t.service),
+                progress=max(0, round(100 * (earlier - ahead) / earlier)) if earlier and t.status == "waiting" else 100,
+                created_at=t.created_at.isoformat(), called_at=t.called_at.isoformat() if t.called_at else None,
+                claim_deadline_at=t.claim_deadline_at.isoformat() if t.claim_deadline_at else None)
 
 
 @app.get("/events/status.json")
 def events_status():
-    with queue_lock:
-        return {"services": event_summaries()}
+    return {"services": event_summaries(request.args.get("active_only") == "1")}
 
 
 @app.context_processor
 def inject_current_ticket():
-    number = session.get("ticket_number")
-    current_ticket = find_ticket(session.get("ticket_service_id"), number)
-    return {"current_ticket": current_ticket}
+    number, service_id = session.get("ticket_number"), session.get("ticket_service_id")
+    t = find_ticket(service_id, number) if number is not None and service_id is not None else None
+    return {"current_ticket": dict(number=t.ticket_number, service_id=t.service_id, status=t.status) if t else None}
 
 
-@app.route("/")
+@app.get("/")
 def index():
     return render_template("index.html")
 
 
 @app.get("/queue/<int:service_id>/<int:ticket_id>")
 def ticket(service_id, ticket_id):
-    with queue_lock:
-        t = find_ticket(service_id, ticket_id)
-        if t is None:
-            abort(404)  # no ticket with that number
-        t = t.copy()
-        snapshot = ticket_snapshot(t)
-        service = snapshot["event"]
-    return render_template("ticket.html", ticket=t, service=service,
-                           ahead=snapshot["ahead"], snapshot=snapshot)
+    t = find_ticket(service_id, ticket_id)
+    if t is None:
+        abort(404)
+    snapshot = ticket_snapshot(t)
+    return render_template("ticket.html", ticket=t, service=snapshot["event"], ahead=snapshot["ahead"], snapshot=snapshot)
 
 
 @app.get("/queue/<int:service_id>/<int:ticket_id>/status.json")
 def ticket_status(service_id, ticket_id):
-    with queue_lock:
-        t = find_ticket(service_id, ticket_id)
-        if t is None:
-            abort(404)
-        return ticket_snapshot(t)
+    t = find_ticket(service_id, ticket_id)
+    if t is None:
+        abort(404)
+    return ticket_snapshot(t)
 
 
 @app.post("/queue/<int:service_id>/<int:ticket_id>/leave")
 def leave(service_id, ticket_id):
-    with queue_lock:
-        t = find_ticket(service_id, ticket_id)
-        if t is None:
-            abort(404)
-        if t["status"] in ("waiting", "called"):
-            t["status"] = "no-show"
-            flash(f"You left the queue. Ticket #{t['number']} was cancelled.", "info")
-        else:
+    try:
+        lock_service(service_id)
+        t = lock_ticket(service_id, ticket_id)
+        if t.status not in ACTIVE_STATUSES:
+            db.session.rollback()
             flash("This ticket is already closed.", "warning")
-    return redirect(url_for("index"))
+        else:
+            t.status = "left"
+            db.session.commit()
+            flash(f"You left the queue. Ticket #{ticket_id} was cancelled.", "info")
+    except IntegrityError:
+        db.session.rollback()
+        flash("The ticket could not be cancelled.", "danger")
+    return redirect(url_for("index"), code=303)
 
 
 @app.get("/join")
@@ -144,114 +193,76 @@ def join_form():
 @app.post("/join")
 def join():
     form = request.form
-    name = form.get("name", "").strip()
-    email = form.get("email", "").strip().lower()
+    name, email = form.get("name", "").strip(), form.get("email", "").strip().lower()
     service_id = form.get("service_id", type=int)
-
-    # Never trust form input: check every field on the server,
-    # even if the browser already did.
     errors = {}
-    if not name:
-        errors["name"] = "Enter your name."
-    if "@" not in email:
+    if not name or len(name) > 120:
+        errors["name"] = "Enter your name (up to 120 characters)."
+    if len(email) > 120 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         errors["email"] = "Enter a valid email address."
-    if service_id not in [s["id"] for s in SERVICES]:
+    if service_id is None or not 1 <= service_id <= 2147483647:
         errors["service_id"] = "Choose a service."
-
     if errors:
         flash("Please fix the highlighted fields.", "danger")
         return render_join(form, errors, 400)
-
-    # Check capacity and assign the number atomically.
-    with queue_lock:
-        service = next(s for s in SERVICES if s["id"] == service_id)
+    try:
+        service = db.session.scalar(db.select(Service).where(Service.id == service_id).with_for_update())
+        if service is None or not service.is_active:
+            db.session.rollback()
+            message = "Choose a valid active food event."
+            flash(message, "danger")
+            return render_join(form, {"service_id": message}, 400)
         summary = service_summary(service)
-        if summary["can_join"]:
-            number = max((t["number"] for t in TICKETS
-                          if t["service_id"] == service_id), default=0) + 1
-            TICKETS.append({"number": number, "name": name, "email": email,
-                            "service_id": service_id, "status": "waiting"})
-    if not summary["can_join"]:
-        message = {"Upcoming": "This queue has not opened yet. Return at the start time.",
-                   "Queue closed": "This queue has closed. Choose another event.",
-                   "Queue full": "No portions are available. Choose another event or check again later."}[summary["state"]]
-        flash(message, "warning")
-        return render_join(form, {"service_id": message}, 409)
-    session["ticket_number"] = number
-    session["ticket_service_id"] = service_id
+        if not summary["can_join"]:
+            message = {"Upcoming": "This queue has not opened yet.", "Queue closed": "This queue has closed.",
+                       "Queue full": "No portions are available."}[summary["state"]]
+            db.session.rollback()
+            flash(message, "warning")
+            return render_join(form, {"service_id": message}, 409)
+        db.session.execute(insert(User).values(name=name, email=email, role="student")
+                           .on_conflict_do_nothing(index_elements=["email"]))
+        user = db.session.scalar(db.select(User).where(User.email == email))
+        existing = db.session.scalar(db.select(Ticket).where(Ticket.user_id == user.id,
+                                     Ticket.service_id == service.id, Ticket.status.in_(ACTIVE_STATUSES)))
+        if existing is not None:
+            db.session.rollback()
+            message = "You already have an active ticket for this event."
+            flash(message, "warning")
+            return render_join(form, {"service_id": message}, 409)
+        number = service.next_ticket_number
+        service.next_ticket_number += 1
+        db.session.add(Ticket(user=user, service=service, ticket_number=number, status="waiting", created_at=campus_now()))
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("Something went wrong saving your ticket. Please try again.", "danger")
+        return render_join(form, {}, 409)
+    session.update(ticket_number=number, ticket_service_id=service_id)
     flash(f"You joined the queue. Your ticket is #{number}.", "success")
-    return redirect(url_for("ticket", service_id=service_id, ticket_id=number))
+    return redirect(url_for("ticket", service_id=service_id, ticket_id=number), code=303)
+
+
+def staff_context(service_id):
+    service = db.session.get(Service, service_id) if 1 <= service_id <= 2147483647 else None
+    if service is None:
+        abort(404)
+    tickets = db.session.scalars(db.select(Ticket).options(joinedload(Ticket.user))
+                                .where(Ticket.service_id == service_id).order_by(Ticket.created_at, Ticket.id)).all()
+    queue = [t for t in tickets if t.status in ACTIVE_STATUSES]
+    return dict(queue=queue, history=[t for t in tickets if t.status not in ACTIVE_STATUSES],
+                services=all_services(), selected=service_id, summary=service_summary(service), now=campus_now(),
+                next_ticket=next((t for t in queue if t.status == "waiting"), None),
+                called_tickets=[t for t in queue if t.status == "called"])
 
 
 @app.get("/staff")
 def staff_dashboard():
-    service_id = request.args.get("service_id", type=int)
-    if service_id is None:
-        service_id = SERVICES[0]["id"]
-    if service_id not in [s["id"] for s in SERVICES]:
-        abort(404)
-    context = staff_context(service_id)
-    return render_template("staff.html", **context)
+    services = all_services()
+    if not services:
+        return render_template("staff.html", services=[])
+    service_id = request.args.get("service_id", services[0].id, type=int)
+    return render_template("staff.html", **staff_context(service_id))
 
-
-def staff_context(service_id):
-    with queue_lock:
-        service = next((s for s in SERVICES if s["id"] == service_id), None)
-        if service is None:
-            abort(404)
-        summary = service_summary(service)
-        queue = sorted((t.copy() for t in TICKETS if t["service_id"] == service_id
-                        and t["status"] in ("waiting", "called")), key=lambda t: t["number"])
-        services = [s.copy() for s in SERVICES]
-    return dict(queue=queue, services=services, selected=service_id, summary=summary,
-                next_ticket=next((t for t in queue if t["status"] == "waiting"), None),
-                called_tickets=[t for t in queue if t["status"] == "called"])
-
-
-
-@app.post("/staff/events/create")
-@app.post("/staff/events/<int:service_id>/edit")
-def save_event(service_id=None):
-    form = request.form
-    errors = {}
-    values = {key: form.get(key, "").strip() for key in
-              ("name", "location", "host", "food", "capacity", "start", "end")}
-    for key in ("name", "location", "host", "food"):
-        if not values[key] or len(values[key]) > 200:
-            errors[key] = "Enter a value of 1 to 200 characters."
-    capacity = form.get("capacity", type=int)
-    if capacity is None or capacity < 1:
-        errors["capacity"] = "Enter a positive whole number of portions."
-    dates = {}
-    for key in ("start", "end"):
-        try:
-            dates[key] = datetime.strptime(values[key], "%Y-%m-%dT%H:%M").replace(tzinfo=CAMPUS_TZ)
-        except ValueError:
-            errors[key] = "Choose a valid date and time (PHT)."
-    if len(dates) == 2 and dates["end"] <= dates["start"]:
-        errors["end"] = "End time must be later than start time."
-    with queue_lock:
-        existing = next((s for s in SERVICES if s["id"] == service_id), None)
-        if service_id is not None and existing is None:
-            abort(404)
-        if existing and capacity is not None and capacity < service_summary(existing)["taken"]:
-            errors["capacity"] = "Capacity cannot be lower than the number of waiting, called and served tickets."
-        if not errors:
-            event = {key: values[key] for key in ("name", "location", "host", "food")}
-            event.update(capacity=capacity, start=dates["start"].isoformat(), end=dates["end"].isoformat())
-            if existing:
-                existing.update(event)
-                saved_id = service_id
-            else:
-                saved_id = max((s["id"] for s in SERVICES), default=0) + 1
-                SERVICES.append(dict(event, id=saved_id))
-        fallback = SERVICES[0]["id"]
-    if errors:
-        context = staff_context(service_id if service_id is not None else fallback)
-        return render_template("staff.html", **context, settings_errors=errors,
-                               settings_values=values, settings_mode="edit" if service_id is not None else "create"), 400
-    flash("Event updated." if service_id is not None else "Event created.", "success")
-    return redirect(url_for("staff_dashboard", service_id=saved_id))
 
 @app.get("/staff/<int:service_id>/live")
 def staff_live(service_id):
@@ -260,31 +271,157 @@ def staff_live(service_id):
 
 @app.post("/staff/tickets/<int:service_id>/<int:ticket_id>/<action>")
 def staff_action(service_id, ticket_id, action):
-    new_status = {"call": "called", "serve": "served", "no-show": "no-show"}.get(action)
-    with queue_lock:
-        t = find_ticket(service_id, ticket_id)
-        if t is None or new_status is None:
-            abort(404)
-        if t["status"] not in ("waiting", "called"):
-            flash("This ticket is already closed.", "warning")
-        elif action == "call" and t["status"] != "waiting":
-            flash("This ticket has already been called.", "warning")
-        elif action in ("serve", "no-show") and t["status"] != "called":
-            flash("Call this ticket before marking it as served or no-show.", "warning")
-        elif action == "call" and any(
-            x["service_id"] == service_id and x["status"] == "waiting"
-            and x["number"] < ticket_id for x in TICKETS
-        ):
-            flash("Call the earliest waiting ticket first.", "warning")
+    if action not in ("call", "serve", "no-show"):
+        abort(404)
+    try:
+        service = lock_service(service_id)
+        t = lock_ticket(service_id, ticket_id)
+        error = None
+        if action == "call":
+            first = db.session.scalar(db.select(Ticket).where(Ticket.service_id == service_id,
+                                      Ticket.status == "waiting").order_by(Ticket.created_at, Ticket.id).limit(1))
+            if t.status != "waiting" or first is None or first.id != t.id:
+                error = "Call the earliest waiting ticket first."
+            else:
+                t.status, t.called_at = "called", campus_now()
+                t.claim_deadline_at = t.called_at + timedelta(minutes=service.grace_period_minutes)
+        elif t.status != "called":
+            error = "Only called tickets can be served or marked as no-show."
+        elif action == "no-show" and (t.claim_deadline_at is None or campus_now() < t.claim_deadline_at):
+            error = "The student's claiming period has not expired."
         else:
-            t["status"] = new_status
-            flash(f"Ticket #{ticket_id} marked {new_status}.", "info")
-    return redirect(url_for("staff_dashboard", service_id=service_id))
+            t.status = "served" if action == "serve" else "no-show"
+        if error:
+            db.session.rollback()
+            flash(error, "warning")
+        else:
+            status = t.status
+            db.session.commit()
+            flash(f"Ticket #{ticket_id} marked {status}.", "success")
+    except IntegrityError:
+        db.session.rollback()
+        flash("The ticket could not be updated.", "danger")
+    return redirect(url_for("staff_dashboard", service_id=service_id), code=303)
 
 
-@app.route("/hello")
+@app.post("/staff/tickets/<int:service_id>/<int:ticket_id>/delete")
+def delete_ticket(service_id, ticket_id):
+    try:
+        lock_service(service_id)
+        t = lock_ticket(service_id, ticket_id)
+        if t.status == "served":
+            db.session.rollback()
+            flash("Served tickets cannot be deleted because their portions were consumed.", "danger")
+        else:
+            db.session.delete(t)
+            db.session.commit()
+            flash(f"Ticket #{ticket_id} was permanently deleted.", "warning")
+    except IntegrityError:
+        db.session.rollback()
+        flash("The ticket could not be deleted.", "danger")
+    return redirect(url_for("staff_dashboard", service_id=service_id), code=303)
+
+
+def validate_event(form):
+    errors, values, dates = {}, {}, {}
+    for key, limit in {"name": 120, "host": 120, "location": 200, "food": 200}.items():
+        values[key] = form.get(key, "").strip()
+        if not 1 <= len(values[key]) <= limit:
+            errors[key] = f"{key.capitalize()}: enter 1 to {limit} characters."
+    capacity, grace = form.get("capacity", type=int), form.get("grace_period_minutes", type=int)
+    if capacity is None or not 1 <= capacity <= 2147483647:
+        errors["capacity"] = "Enter a positive whole number of portions."
+    if grace is None or not 1 <= grace <= 60:
+        errors["grace_period_minutes"] = "Enter a grace period from 1 to 60 minutes."
+    for key in ("start", "end"):
+        try:
+            dates[key] = datetime.strptime(form.get(key, ""), "%Y-%m-%dT%H:%M").replace(tzinfo=CAMPUS_TZ)
+        except ValueError:
+            errors[key] = f"Choose a valid {key} time (PHT)."
+    if len(dates) == 2 and dates["end"] <= dates["start"]:
+        errors["end"] = "End time must be later than start time."
+    if errors:
+        return None, errors
+    return dict(name=values["name"], organizer=values["host"], location=values["location"],
+                food_description=values["food"], total_portions=capacity, opens_at=dates["start"],
+                closes_at=dates["end"], grace_period_minutes=grace, is_active=form.get("is_active") == "on"), {}
+
+
+@app.get("/staff/services")
+def services_list():
+    counts = dict(db.session.execute(db.select(Ticket.service_id, func.count(Ticket.id)).group_by(Ticket.service_id)).all())
+    return render_template("services.html", services=all_services(), ticket_counts=counts)
+
+
+@app.post("/staff/events/create")
+@app.post("/staff/events/<int:service_id>/edit")
+@app.post("/staff/services")
+@app.post("/staff/services/<int:service_id>/edit")
+def save_event(service_id=None):
+    data, errors = validate_event(request.form)
+    if errors:
+        for message in errors.values():
+            flash(message, "danger")
+        return redirect(url_for("services_list"), code=303)
+    try:
+        if service_id is None:
+            db.session.add(Service(**data))
+        else:
+            service = lock_service(service_id)
+            if data["total_portions"] < service_summary(service)["taken"]:
+                db.session.rollback()
+                flash("Capacity cannot be lower than allocated portions.", "danger")
+                return redirect(url_for("services_list"), code=303)
+            for key, value in data.items():
+                setattr(service, key, value)
+        db.session.commit()
+        flash("Event created." if service_id is None else "Event updated.", "success")
+    except IntegrityError:
+        db.session.rollback()
+        flash("The event could not be saved.", "danger")
+    return redirect(url_for("services_list"), code=303)
+
+
+@app.post("/staff/services/<int:service_id>/delete")
+def service_delete(service_id):
+    try:
+        service = lock_service(service_id)
+        count = db.session.scalar(db.select(func.count(Ticket.id)).where(Ticket.service_id == service_id))
+        if count:
+            db.session.rollback()
+            flash("This event has tickets and cannot be deleted. Turn it off instead.", "danger")
+        else:
+            db.session.delete(service)
+            db.session.commit()
+            flash("Event deleted.", "warning")
+    except IntegrityError:
+        db.session.rollback()
+        flash("The event cannot be deleted because other records reference it.", "danger")
+    return redirect(url_for("services_list"), code=303)
+
+
+@app.get("/hello")
 def hello():
     return "Hello, CCC181!"
+
+
+@app.cli.command("seed")
+def seed():
+    start = campus_now().replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + timedelta(days=1)
+    added = 0
+    try:
+        for name, host, food, capacity in [("Free Ice Cream: by CCS SC", "CCS SC", "Ice cream", 50),
+                                           ("Free Pizza Slices: by CEBA SC", "CEBA SC", "Pizza slices", 100)]:
+            if db.session.scalar(db.select(Service).filter_by(name=name)) is None:
+                db.session.add(Service(name=name, organizer=host, food_description=food, total_portions=capacity,
+                                       location="To be announced", opens_at=start, closes_at=end, grace_period_minutes=5))
+                added += 1
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise
+    print(f"Services are ready. Added {added} event(s).")
 
 
 if __name__ == "__main__":
