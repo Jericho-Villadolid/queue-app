@@ -10,7 +10,8 @@
       <p class="ticket-service" id="ticket-event-service">{{ service.name }}</p><p class="small mb-0">Joined {{ ticket.created_at|local }} (PHT)</p></div>
     <div class="ticket-body"><div id="live-status" aria-live="polite" aria-atomic="true">
       <span id="ticket-status" class="badge status status-{{ ticket.status }}">{{ labels[ticket.status] }}</span>
-      <p id="queue-position" class="position-text">{% if ticket.status == 'waiting' %}{{ "You're next!" if ahead == 0 else '1 person ahead of you' if ahead == 1 else ahead ~ ' people ahead of you' }}{% elif ticket.status == 'called' %}It's your turn. Go to the serving table now.{% elif ticket.status == 'served' %}You've been served. Enjoy!{% elif ticket.status == 'left' %}You have left this queue.{% else %}You are no longer in this queue.{% endif %}</p>
+      <p id="queue-position" class="position-text">{% if ticket.status == 'waiting' %}{% if position is not none %}You are number {{ position }} of {{ in_line }} in line.{% else %}Updating queue position...{% endif %}{% elif ticket.status == 'called' %}It's your turn. Go to the serving table now.{% elif ticket.status == 'served' %}You've been served. Enjoy!{% elif ticket.status == 'left' %}You have left this queue.{% else %}You are no longer in this queue.{% endif %}</p>
+      <p id="next-message" class="fw-bold mb-0" {% if ticket.status != 'waiting' or position != 1 %}hidden{% endif %}>You're next!</p>
     </div><div id="claim-period" class="mt-3" {% if ticket.status != 'called' %}hidden{% endif %}><p class="small mb-1">Time remaining to claim</p><p id="claim-countdown" class="h3 fw-bold mb-1">--:--</p><p id="claim-message" class="small text-body-secondary mb-0"></p></div></div>
   </div>
   <section class="panel mt-3" id="queue-progress" {% if ticket.status != 'waiting' %}hidden{% endif %}><h2 class="h5">Queue progress</h2>
@@ -36,24 +37,24 @@
   const statusUrl = {{ url_for('ticket_status',service_id=ticket.service_id,ticket_id=ticket.ticket_number)|tojson }};
   const statusLabels = {waiting:'Waiting',called:'Called',served:'Served','no-show':'No-show',left:'Left queue'};
   const el = id => document.getElementById(id);
-  let lastStatus = {{ ticket.status|tojson }}, lastAhead = {{ ahead|tojson }}, eventLocation = {{ service.location|tojson }};
-  let claimDeadline = {{ snapshot.claim_deadline_at|tojson }}, refreshing = false, pollTimer;
+  let lastStatus = {{ ticket.status|tojson }}, lastPosition = {{ position|tojson }}, lastInLine = {{ in_line|tojson }};
+  let eventLocation = {{ service.location|tojson }}, claimDeadline = {{ snapshot.claim_deadline_at|tojson }}, refreshing = false, pollTimer;
   const notifyButton = el('enable-notifications');
   if ('Notification' in window && window.isSecureContext) {
     notifyButton.hidden = Notification.permission !== 'default';
-    notifyButton.addEventListener('click', async () => {
+    notifyButton.addEventListener('click',async()=>{
       try { notifyButton.hidden = (await Notification.requestPermission()) !== 'default'; } catch (err) { console.warn(err); }
     });
   }
   function notifyCalled() {
     if ('Notification' in window && Notification.permission === 'granted') {
-      try { new Notification("It's your turn!", {body:'Your BiteLine ticket has been called.'}); } catch (err) { console.warn(err); }
+      try { new Notification("It's your turn!",{body:'Your BiteLine ticket has been called.'}); } catch (err) { console.warn(err); }
     }
   }
   function updateCountdown() {
     el('claim-period').hidden = lastStatus !== 'called' || !claimDeadline;
     if (el('claim-period').hidden) return;
-    const seconds = Math.max(0, Math.ceil((Date.parse(claimDeadline)-Date.now())/1000));
+    const seconds = Math.max(0,Math.ceil((Date.parse(claimDeadline)-Date.now())/1000));
     setText(el('claim-countdown'),`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`);
     setText(el('claim-message'),seconds ? 'Please claim your food before the deadline.' : 'Claiming period expired. Staff may mark you as no-show.');
   }
@@ -66,8 +67,9 @@
       if (!res.ok) return;
       const data = await res.json(); if (!Object.hasOwn(statusLabels,data.status)) return;
       if (lastStatus !== 'called' && data.status === 'called') notifyCalled();
-      const changed = data.status !== lastStatus || data.ahead !== lastAhead || eventLocation !== data.event.location;
-      lastStatus = data.status; lastAhead = data.ahead; claimDeadline = data.claim_deadline_at; eventLocation = data.event.location;
+      const changed = data.status !== lastStatus || data.position !== lastPosition || data.in_line !== lastInLine || eventLocation !== data.event.location;
+      lastStatus = data.status; lastPosition = data.position; lastInLine = data.in_line;
+      claimDeadline = data.claim_deadline_at; eventLocation = data.event.location;
       updateCountdown();
       const active = ['waiting','called'].includes(data.status);
       el('queue-progress').hidden = data.status !== 'waiting'; el('ticket-progress').value = data.progress;
@@ -77,8 +79,9 @@
       if (!changed) return;
       setText(el('ticket-instructions'),data.status === 'called' ? `Go to the serving table and show your ticket. Event location: ${eventLocation}.` : 'Keep this page open for status updates.');
       setText(el('ticket-status'),statusLabels[data.status]); el('ticket-status').className = `badge status status-${data.status}`;
-      const messages = {waiting:data.ahead===0 ? "You're next!" : data.ahead===1 ? '1 person ahead of you' : `${data.ahead} people ahead of you`,called:"It's your turn. Go to the serving table now.",served:"You've been served. Enjoy!",left:'You have left this queue.','no-show':'You are no longer in this queue.'};
+      const messages = {waiting:data.position === null ? 'Updating queue position...' : `You are number ${data.position} of ${data.in_line} in line.`,called:"It's your turn. Go to the serving table now.",served:"You've been served. Enjoy!",left:'You have left this queue.','no-show':'You are no longer in this queue.'};
       setText(el('queue-position'),messages[data.status]);
+      el('next-message').hidden = data.status !== 'waiting' || data.position !== 1;
       const dialog = el('leaveModal'), actions = el('active-ticket-actions'), closed = el('closed-ticket-actions');
       const focused = actions.contains(document.activeElement) || (dialog && dialog.contains(document.activeElement));
       actions.hidden = !active; closed.hidden = active;

@@ -6,10 +6,10 @@ from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
 from sqlalchemy import and_, func, or_
-from sqlalchemy.orm import joinedload
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import insert
 from models import Service, Ticket, User, db
+from queries import waiting_list, queue_position
 
 load_dotenv()
 app = Flask(__name__)
@@ -72,12 +72,14 @@ def active_services():
     return db.session.scalars(db.select(Service).where(Service.is_active.is_(True)).order_by(Service.id)).all()
 
 
-def service_summary(service, now=None):
+def service_summary(service, now=None, counts=None):
     now = now or campus_now()
-    counts = dict.fromkeys(("waiting", "called", "served", "no-show", "left"), 0)
-    counts.update(dict(db.session.execute(db.select(Ticket.status, func.count(Ticket.id))
-                  .where(Ticket.service_id == service.id).group_by(Ticket.status)).all()))
-    taken = sum(counts[s] for s in ALLOCATED_STATUSES)
+    totals = dict.fromkeys(("waiting", "called", "served", "no-show", "left"), 0)
+    if counts is None:
+        counts = dict(db.session.execute(db.select(Ticket.status, func.count(Ticket.id))
+                      .where(Ticket.service_id == service.id).group_by(Ticket.status)).all())
+    totals.update(counts)
+    taken = sum(totals[s] for s in ALLOCATED_STATUSES)
     available = max(0, service.total_portions - taken)
     start, end = (service.opens_at.astimezone(CAMPUS_TZ), service.closes_at.astimezone(CAMPUS_TZ))
     if not service.is_active:
@@ -95,7 +97,7 @@ def service_summary(service, now=None):
                 end=end.isoformat(), start_local=datetime_input(start), end_local=datetime_input(end),
                 schedule=f"{start:%b %d, %Y · %I:%M %p} – {end:%b %d, %Y · %I:%M %p} (PHT)",
                 grace_period_minutes=service.grace_period_minutes, is_active=service.is_active,
-                taken=taken, available=available, state=state, can_join=state == "Queue open", **counts)
+                taken=taken, available=available, state=state, can_join=state == "Queue open", **totals)
 
 
 def event_summaries(active_only=False):
@@ -115,21 +117,19 @@ def earlier_ticket_condition(t):
                 and_(Ticket.created_at == t.created_at, Ticket.id < t.id)))
 
 
-def people_ahead(t):
-    if t.status != "waiting":
-        return 0
-    return db.session.scalar(db.select(func.count()).select_from(Ticket).where(
-        earlier_ticket_condition(t), Ticket.status.in_(ACTIVE_STATUSES)))
-
-
 def ticket_snapshot(t):
-    ahead = people_ahead(t)
+    position, in_line = queue_position(t.id)
     earlier = db.session.scalar(db.select(func.count()).select_from(Ticket).where(earlier_ticket_condition(t)))
+    active_earlier = db.session.scalar(db.select(func.count()).select_from(Ticket).where(
+        earlier_ticket_condition(t), Ticket.status.in_(ACTIVE_STATUSES)))
     called = db.session.scalars(db.select(Ticket.ticket_number).where(
         Ticket.service_id == t.service_id, Ticket.status == "called").order_by(Ticket.ticket_number)).all()
-    return dict(status=t.status, ahead=ahead, called=list(called), event=service_summary(t.service),
-                progress=max(0, round(100 * (earlier - ahead) / earlier)) if earlier and t.status == "waiting" else 100,
-                created_at=t.created_at.isoformat(), called_at=t.called_at.isoformat() if t.called_at else None,
+    return dict(status=t.status, position=position, in_line=in_line, called=list(called),
+                event=service_summary(t.service),
+                progress=max(0, round(100 * (earlier - active_earlier) / earlier))
+                if earlier and t.status == "waiting" else 100,
+                created_at=t.created_at.isoformat(),
+                called_at=t.called_at.isoformat() if t.called_at else None,
                 claim_deadline_at=t.claim_deadline_at.isoformat() if t.claim_deadline_at else None)
 
 
@@ -156,7 +156,8 @@ def ticket(service_id, ticket_id):
     if t is None:
         abort(404)
     snapshot = ticket_snapshot(t)
-    return render_template("ticket.html", ticket=t, service=snapshot["event"], ahead=snapshot["ahead"], snapshot=snapshot)
+    return render_template("ticket.html", ticket=t, service=snapshot["event"],
+                           position=snapshot["position"], in_line=snapshot["in_line"], snapshot=snapshot)
 
 
 @app.get("/queue/<int:service_id>/<int:ticket_id>/status.json")
@@ -242,16 +243,20 @@ def join():
     return redirect(url_for("ticket", service_id=service_id, ticket_id=number), code=303)
 
 
-def staff_context(service_id):
-    service = db.session.get(Service, service_id) if 1 <= service_id <= 2147483647 else None
+def staff_context(service_id, services=None):
+    services = all_services() if services is None else services
+    service = next((s for s in services if s.id == service_id), None)
     if service is None:
         abort(404)
-    tickets = db.session.scalars(db.select(Ticket).options(joinedload(Ticket.user))
-                                .where(Ticket.service_id == service_id).order_by(Ticket.created_at, Ticket.id)).all()
+    tickets = waiting_list(service_id, include_history=True)
     queue = [t for t in tickets if t.status in ACTIVE_STATUSES]
+    counts = dict.fromkeys(("waiting", "called", "served", "no-show", "left"), 0)
+    for t in tickets:
+        counts[t.status] += 1
+    now = campus_now()
     return dict(queue=queue, history=[t for t in tickets if t.status not in ACTIVE_STATUSES],
-                services=all_services(), selected=service_id, summary=service_summary(service), now=campus_now(),
-                next_ticket=next((t for t in queue if t.status == "waiting"), None),
+                services=services, selected=service_id, summary=service_summary(service, now, counts),
+                now=now, next_ticket=next((t for t in queue if t.status == "waiting"), None),
                 called_tickets=[t for t in queue if t.status == "called"])
 
 
@@ -261,7 +266,7 @@ def staff_dashboard():
     if not services:
         return render_template("staff.html", services=[])
     service_id = request.args.get("service_id", services[0].id, type=int)
-    return render_template("staff.html", **staff_context(service_id))
+    return render_template("staff.html", **staff_context(service_id, services))
 
 
 @app.get("/staff/<int:service_id>/live")

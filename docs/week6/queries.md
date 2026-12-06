@@ -48,3 +48,47 @@ Expected reduction: 50%.
 ![Optimized dashboard](screenshots/join-after-dashboard.png)
 
 ![Pizza queue](screenshots/join-after-filter-pizza.png)
+
+## Part 3 — Window Function
+
+**Requirements:** FR-03, FR-11
+
+### SQL Query
+
+```sql
+WITH line AS (
+    SELECT id,
+           ROW_NUMBER() OVER (
+               PARTITION BY service_id ORDER BY created_at, id
+           ) AS position,
+           COUNT(*) OVER (PARTITION BY service_id) AS in_line
+    FROM tickets
+    WHERE status = 'waiting'
+)
+SELECT position, in_line FROM line WHERE id = :ticket_id;
+```
+
+![Window function results](screenshots/window-position-sql.png)
+
+### Position Verification
+
+| Test | Expected | Actual | Result |
+| --- | --- | --- | --- |
+| Before serving | 3 of 3 | 3 of 3 | PASS |
+| First ticket served | 2 of 2 | 2 of 2 | PASS |
+| Second ticket left | 1 of 1 | 1 of 1 | PASS |
+| Separate service | 1 of 1 | 1 of 1 | PASS |
+| JSON response | position: 1, in_line: 1 | position: 1, in_line: 1 | PASS |
+
+![Before serving](screenshots/window-before.png)
+
+![After serving](screenshots/window-after-served.png)
+
+![After leaving](screenshots/window-after-left.png)
+
+![Separate service](screenshots/window-separate-service.png)
+
+![JSON response](screenshots/window-status-json.png)
+
+The window function correctly calculates positions independently per
+service and excludes served and cancelled tickets from the waiting line.
