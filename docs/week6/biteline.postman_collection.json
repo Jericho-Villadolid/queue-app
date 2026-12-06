@@ -1,0 +1,1620 @@
+{
+  "info": {
+    "_postman_id": "61d58f26-506d-4156-bdbd-77b09615a922",
+    "name": "BiteLine",
+    "description": "Ordered repeatable API tests. Creates isolated events and retains a deactivated event with a served ticket. Final request generates actual-response API documentation in api_md. Local development only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60751287",
+    "_collection_link": "https://go.postman.co/collection/60751287-61d58f26-506d-4156-bdbd-77b09615a922?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "01 Create test event",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"run_id\", Date.now().toString() + \"-\" + Math.random().toString(36).slice(2,8));",
+              "pm.collectionVariables.set(\"opens_at\", new Date(Date.now()-3600000).toISOString());",
+              "pm.collectionVariables.set(\"closes_at\", new Date(Date.now()+86400000).toISOString());",
+              "for (const k of [\"service_id\",\"ticket_id\",\"second_ticket_id\",\"empty_service_id\"]) pm.collectionVariables.unset(k);",
+              "pm.collectionVariables.set(\"examples\", \"{}\"); pm.collectionVariables.set(\"run_log\", \"[]\"); pm.collectionVariables.unset(\"api_md\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Created resource and Location\", () => { pm.expect(b.id).to.be.a(\"number\"); pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/services/\"+b.id); }); if(pm.response.code===201) pm.collectionVariables.set(\"service_id\",b.id);",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:201, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 201) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"POST /services\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"API Test {{run_id}}\",\n  \"organizer\": \"Test organizer\",\n  \"location\": \"Test location\",\n  \"food_description\": \"Donuts\",\n  \"total_portions\": 2,\n  \"opens_at\": \"{{opens_at}}\",\n  \"closes_at\": \"{{closes_at}}\",\n  \"grace_period_minutes\": 5,\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/services",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 Invalid event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(422); pm.expect(b.title).to.be.a(\"string\"); });",
+              "pm.test(\"Field errors\",()=>{pm.expect(b.errors).to.have.property(\"name\");pm.expect(b.errors).to.have.property(\"total_portions\");});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:422, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 422) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"POST /services\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"\",\n  \"total_portions\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/services",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 List events",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Paginated active list\",()=>{pm.expect(b.items).to.be.an(\"array\");pm.expect(b.items.length).to.be.at.most(2);pm.expect(b.limit).to.eql(2);pm.expect(b.offset).to.eql(0);pm.expect(b.items.every(s=>s.is_active)).to.eql(true);});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:200, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 200) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"GET /services\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services?limit=2",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "2"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 Bad event filter",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(400); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:400, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 400) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"GET /services\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services?active_only=nope",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services"
+          ],
+          "query": [
+            {
+              "key": "active_only",
+              "value": "nope"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 Read event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Correct event and capacity\",()=>{pm.expect(b.id).to.eql(Number(pm.collectionVariables.get(\"service_id\")));pm.expect(b.available_portions).to.eql(2);});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:200, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 200) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"GET /services/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/{{service_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "{{service_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 Missing event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(404); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:404, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 404) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"GET /services/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/2147483648",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "2147483648"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 Create first ticket",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Created resource and Location\", () => { pm.expect(b.id).to.be.a(\"number\"); pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/tickets/\"+b.id); }); if(pm.response.code===201) pm.collectionVariables.set(\"ticket_id\",b.id);",
+              "pm.test(\"First in line\",()=>{pm.expect(b.status).to.eql(\"waiting\");pm.expect(b.position).to.eql(1);pm.expect(b.in_line).to.eql(1);});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:201, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 201) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"POST /tickets\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Runner One\",\"email\":\"runner-one-{{run_id}}@example.com\",\"service_id\":{{service_id}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 Invalid ticket",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(422); pm.expect(b.title).to.be.a(\"string\"); });",
+              "pm.test(\"All bad fields\",()=>pm.expect(b.errors).to.have.all.keys(\"name\",\"email\",\"service_id\"));",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:422, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 422) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"POST /tickets\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"\",\n  \"email\": \"bad\",\n  \"service_id\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 Malformed JSON",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(400); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:400, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 Duplicate ticket",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(409); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:409, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Runner One\",\"email\":\"runner-one-{{run_id}}@example.com\",\"service_id\":{{service_id}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 Create second ticket",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Created resource and Location\", () => { pm.expect(b.id).to.be.a(\"number\"); pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/tickets/\"+b.id); }); if(pm.response.code===201) pm.collectionVariables.set(\"second_ticket_id\",b.id);",
+              "pm.test(\"Second in line\",()=>{pm.expect(b.position).to.eql(2);pm.expect(b.in_line).to.eql(2);});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:201, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Runner Two\",\"email\":\"runner-two-{{run_id}}@example.com\",\"service_id\":{{service_id}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12 Full event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(409); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:409, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Runner Three\",\"email\":\"runner-three-{{run_id}}@example.com\",\"service_id\":{{service_id}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13 List filtered tickets",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Second page\",()=>{pm.expect(b.total).to.eql(2);pm.expect(b.items.length).to.eql(1);pm.expect(b.items[0].id).to.eql(Number(pm.collectionVariables.get(\"second_ticket_id\")));pm.expect(b.items[0].position).to.eql(2);pm.expect(b.offset).to.eql(1);});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:200, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 200) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"GET /tickets\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets?service_id={{service_id}}&status=waiting&limit=1&offset=1",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ],
+          "query": [
+            {
+              "key": "service_id",
+              "value": "{{service_id}}"
+            },
+            {
+              "key": "status",
+              "value": "waiting"
+            },
+            {
+              "key": "limit",
+              "value": "1"
+            },
+            {
+              "key": "offset",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 Invalid ticket filter",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(400); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:400, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 400) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"GET /tickets\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets?status=nope",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "nope"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "15 Read ticket",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Correct ticket\",()=>{pm.expect(b.id).to.eql(Number(pm.collectionVariables.get(\"ticket_id\")));pm.expect(b.in_line).to.eql(2);});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:200, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 200) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"GET /tickets/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets",
+            "{{ticket_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "16 Missing ticket",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(404); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:404, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 404) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"GET /tickets/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/2147483648",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets",
+            "2147483648"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "17 Invalid transition",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(409); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:409, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 409) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"PATCH /tickets/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"served\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets",
+            "{{ticket_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "18 Call next",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"FIFO and deadline\",()=>{pm.expect(b.id).to.eql(Number(pm.collectionVariables.get(\"ticket_id\")));pm.expect(b.status).to.eql(\"called\");pm.expect(b.position).to.eql(null);pm.expect(Date.parse(b.claim_deadline_at)-Date.parse(b.called_at)).to.eql(300000);});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:200, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 200) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"POST /services/{id}/call-next\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/{{service_id}}/call-next",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "{{service_id}}",
+            "call-next"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "19 Serve first ticket",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Served\",()=>pm.expect(b.status).to.eql(\"served\"));",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:200, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 200) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"PATCH /tickets/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"served\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets",
+            "{{ticket_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "20 Reject served deletion",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(409); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:409, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 409) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"DELETE /tickets/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{ticket_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets",
+            "{{ticket_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "21 Delete waiting ticket",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Empty response\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:204, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 204) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"DELETE /tickets/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{second_ticket_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets",
+            "{{second_ticket_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "22 Repeat ticket deletion",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(404); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:404, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets/{{second_ticket_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets",
+            "{{second_ticket_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "23 Empty queue call",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(409); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:409, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 409) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"POST /services/{id}/call-next\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/{{service_id}}/call-next",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "{{service_id}}",
+            "call-next"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "24 Edit event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Updated settings\",()=>{pm.expect(b.total_portions).to.eql(30);pm.expect(b.available_portions).to.eql(29);pm.expect(b.grace_period_minutes).to.eql(10);pm.expect(b.is_active).to.eql(false);});",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:200, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 200) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"PATCH /services/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"total_portions\": 30,\n  \"grace_period_minutes\": 10,\n  \"is_active\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/{{service_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "{{service_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "25 Invalid edit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(422); pm.expect(b.title).to.be.a(\"string\"); });",
+              "pm.test(\"Both field errors\",()=>pm.expect(b.errors).to.have.all.keys(\"total_portions\",\"grace_period_minutes\"));",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:422, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 422) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"PATCH /services/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"total_portions\": -5,\n  \"grace_period_minutes\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/{{service_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "{{service_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "26 Reject nonempty event deletion",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(409); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:409, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 409) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"DELETE /services/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"error\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/{{service_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "{{service_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "27 Create disposable event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Created resource and Location\", () => { pm.expect(b.id).to.be.a(\"number\"); pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/services/\"+b.id); }); if(pm.response.code===201) pm.collectionVariables.set(\"empty_service_id\",b.id);",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:201, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Disposable {{run_id}}\",\n  \"organizer\": \"Test organizer\",\n  \"location\": \"Test location\",\n  \"food_description\": \"Donuts\",\n  \"total_portions\": 2,\n  \"opens_at\": \"{{opens_at}}\",\n  \"closes_at\": \"{{closes_at}}\",\n  \"grace_period_minutes\": 5,\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/services",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "28 Delete empty event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Empty response\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:204, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "if (pm.response.code === 204) {",
+              "const examples = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "const key = \"DELETE /services/{id}\";",
+              "examples[key] = examples[key] || {};",
+              "const kind = \"success\";",
+              "if (!examples[key][kind]) {",
+              " const location = pm.response.headers.get(\"Location\");",
+              " const body = pm.request.body && pm.request.body.mode === \"raw\" ? pm.variables.replaceIn(pm.request.body.raw) : \"\";",
+              " examples[key][kind] = {request:pm.request.method+\" \"+pm.variables.replaceIn(pm.request.url.toString()), body:body, status:pm.response.code, location:location, response:pm.response.text()};",
+              "}",
+              "pm.collectionVariables.set(\"examples\", JSON.stringify(examples));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/{{empty_service_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "{{empty_service_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "29 Repeat event deletion",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(404); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:404, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/services/{{empty_service_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "services",
+            "{{empty_service_id}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "30 Wrong method",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 405\", () => pm.response.to.have.status(405));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(405); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:405, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/tickets",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "31 Unknown API path",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const b = pm.response.json();",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+              "pm.test(\"Problem format\", () => { pm.expect(b.status).to.eql(404); pm.expect(b.title).to.be.a(\"string\"); });",
+              "",
+              "let log = JSON.parse(pm.collectionVariables.get(\"run_log\") || \"[]\"); log.push({request:pm.info.requestName, expected:404, actual:pm.response.code}); pm.collectionVariables.set(\"run_log\", JSON.stringify(log));",
+              "const spec = {\"GET /services\": [\"List food events\", \"Query: `active_only` (true by default), `limit` (1\\u2013100, default 20), `offset` (default 0). No body.\"], \"GET /services/{id}\": [\"Read a food event\", \"Path: integer service ID. No body.\"], \"POST /services\": [\"Create a food event\", \"JSON: `name`, `organizer` (1\\u2013120 chars), `location`, `food_description` (1\\u2013200 chars), `total_portions` (positive integer), `opens_at`, `closes_at` (ISO 8601 with timezone; closing after opening), optional `grace_period_minutes` (1\\u201360, default 5), `is_active` (boolean, default true).\"], \"PATCH /services/{id}\": [\"Edit a food event\", \"Path: integer service ID. JSON: any subset of the creation fields. Capacity cannot fall below allocated portions.\"], \"DELETE /services/{id}\": [\"Delete an empty event\", \"Path: integer service ID. No body. Events with tickets cannot be deleted.\"], \"GET /tickets\": [\"List tickets\", \"Query: `status` (waiting by default; waiting, called, served, no-show, left), optional `service_id`, `limit` (1\\u2013100, default 20), `offset` (default 0). No body.\"], \"GET /tickets/{id}\": [\"Read a ticket\", \"Path: internal integer ticket ID, not the displayed ticket number. No body.\"], \"POST /tickets\": [\"Join a queue\", \"JSON: `name` (1\\u2013120 chars), `email` (valid email, max 120 chars), `service_id` (positive integer of active event). Event must be open, with capacity and no duplicate active reservation.\"], \"PATCH /tickets/{id}\": [\"Change ticket status\", \"Path: internal integer ticket ID. JSON: `status`. Allowed: waiting \\u2192 called or left; called \\u2192 served, no-show or left. Calling respects FIFO; no-show requires expired deadline.\"], \"DELETE /tickets/{id}\": [\"Delete a non-served ticket\", \"Path: internal integer ticket ID. No body. Served tickets are retained.\"], \"POST /services/{id}/call-next\": [\"Call the oldest waiting ticket\", \"Path: integer service ID. No body. Uses shared transactional row locking.\"]};",
+              "const ex = JSON.parse(pm.collectionVariables.get(\"examples\") || \"{}\");",
+              "let md = \"# BiteLine REST API v1\\n\\nBase URL: `http://127.0.0.1:5000/api/v1`. JSON request bodies use `Content-Type: application/json`. Authentication is not implemented yet; use locally only. Errors contain `title`, `status` and optional field-keyed `errors`. Ticket IDs are internal primary keys; `ticket_number` is event-specific. Queue positions are null outside waiting status.\\n\\n| Method | Path | Purpose | Success / errors |\\n| --- | --- | --- | --- |\\n| GET | `/api/v1/services` | List food events | 200 / 400 |\\n| GET | `/api/v1/services/{id}` | Read a food event | 200 / 404 |\\n| POST | `/api/v1/services` | Create a food event | 201 / 400, 422, 409 |\\n| PATCH | `/api/v1/services/{id}` | Edit a food event | 200 / 400, 404, 422, 409 |\\n| DELETE | `/api/v1/services/{id}` | Delete an empty event | 204 / 404, 409 |\\n| GET | `/api/v1/tickets` | List tickets | 200 / 400 |\\n| GET | `/api/v1/tickets/{id}` | Read a ticket | 200 / 404 |\\n| POST | `/api/v1/tickets` | Join a queue | 201 / 400, 422, 409 |\\n| PATCH | `/api/v1/tickets/{id}` | Change ticket status | 200 / 400, 404, 422, 409 |\\n| DELETE | `/api/v1/tickets/{id}` | Delete a non-served ticket | 204 / 404, 409 |\\n| POST | `/api/v1/services/{id}/call-next` | Call the oldest waiting ticket | 200 / 404, 409 |\\n\";",
+              "for (const [key, info] of Object.entries(spec)) {",
+              " const space = key.indexOf(\" \"); md += \"\\n## \" + key.slice(0,space) + \" /api/v1\" + key.slice(space+1) + \"\\n\\n\" + info[0] + \". \" + info[1] + \"\\n\";",
+              " for (const kind of [\"success\",\"error\"]) {",
+              "  const x = (ex[key] || {})[kind];",
+              "  if (!x) { md += \"\\n**Missing \" + kind + \" example — rerun tests.**\\n\"; continue; }",
+              "  md += \"\\n**\"+kind[0].toUpperCase()+kind.slice(1)+\" request**\\n\\n```http\\n\"+x.request+\"\\n\"+(x.body ? \"Content-Type: application/json\\n\\n\"+x.body+\"\\n\" : \"\")+\"```\\n\\n**HTTP \"+x.status+\"**\"+(x.location ? \" · `Location: \"+x.location+\"`\" : \"\")+\"\\n\\n\"+(x.response ? \"```json\\n\"+x.response.trim()+\"\\n```\\n\" : \"Empty response body.\\n\");",
+              " }",
+              "}",
+              "pm.test(\"All 11 endpoints have real success and error examples\",()=>{for(const k of Object.keys(spec)){pm.expect(ex[k],k).to.have.property(\"success\");pm.expect(ex[k],k).to.have.property(\"error\");}});",
+              "pm.collectionVariables.set(\"api_md\", md);",
+              "console.log(\"BITELINE API DOCS:\\n\"+md);",
+              "const results=JSON.parse(pm.collectionVariables.get(\"run_log\")||\"[]\");",
+              "const output=results.map(x=>`${x.request}: expected ${x.expected}, actual ${x.actual} — ${x.expected===x.actual?'PASS':'FAIL'}`).join(\"\\n\");",
+              "pm.collectionVariables.set(\"test_output\", output); console.log(\"BITELINE HTTP RESULTS:\\n\"+output);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/unknown",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "unknown"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5000"
+    }
+  ]
+}
