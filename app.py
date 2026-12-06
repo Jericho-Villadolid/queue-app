@@ -9,7 +9,8 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import insert
 from models import Service, Ticket, User, db
-from queries import waiting_list, queue_position, daily_summary, services_today, food_distribution
+from queries import (waiting_list, queue_position, daily_summary,
+                     services_today, food_distribution, call_next as call_next_ticket)
 
 load_dotenv()
 app = Flask(__name__)
@@ -280,23 +281,35 @@ def staff_reports():
                            services=services_today(), distribution=food_distribution())
 
 
+@app.post("/staff/call-next")
+def call_next():
+    service_id = request.form.get("service_id", type=int)
+    if service_id is None or not 1 <= service_id <= 2147483647:
+        abort(400)
+
+    try:
+        number = call_next_ticket(service_id)
+        if number is None:
+            flash("No one is waiting for that service.", "info")
+        else:
+            flash(f"Ticket #{number} called.", "success")
+    except IntegrityError:
+        db.session.rollback()
+        flash("The next ticket could not be called.", "danger")
+
+    return redirect(url_for("staff_dashboard", service_id=service_id), code=303)
+
+
 @app.post("/staff/tickets/<int:service_id>/<int:ticket_id>/<action>")
 def staff_action(service_id, ticket_id, action):
-    if action not in ("call", "serve", "no-show"):
+    if action not in ("serve", "no-show"):
         abort(404)
     try:
-        service = lock_service(service_id)
+        lock_service(service_id)
         t = lock_ticket(service_id, ticket_id)
         error = None
-        if action == "call":
-            first = db.session.scalar(db.select(Ticket).where(Ticket.service_id == service_id,
-                                      Ticket.status == "waiting").order_by(Ticket.created_at, Ticket.id).limit(1))
-            if t.status != "waiting" or first is None or first.id != t.id:
-                error = "Call the earliest waiting ticket first."
-            else:
-                t.status, t.called_at = "called", campus_now()
-                t.claim_deadline_at = t.called_at + timedelta(minutes=service.grace_period_minutes)
-        elif t.status != "called":
+
+        if t.status != "called":
             error = "Only called tickets can be served or marked as no-show."
         elif action == "no-show" and (t.claim_deadline_at is None or campus_now() < t.claim_deadline_at):
             error = "The student's claiming period has not expired."

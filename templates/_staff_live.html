@@ -13,7 +13,11 @@
   {% for label,count in [('Waiting',summary.waiting),('Called',summary.called),('Served',summary.served)] %}<div class="staff-stat"><p class="staff-stat-label">{{ label }}</p><p class="staff-stat-number">{{ count }}</p></div>{% endfor %}
 </section>
 <div class="staff-call-next d-flex justify-content-end mb-4">
-  {% if next_ticket %}<form class="call-next-form" method="post" action="{{ url_for('staff_action',service_id=selected,ticket_id=next_ticket.ticket_number,action='call') }}"><button type="submit" class="btn btn-primary btn-lg w-100" aria-label="Call next person, ticket {{ next_ticket.ticket_number }}">Call next person · #{{ '%03d'|format(next_ticket.ticket_number) }}</button></form>
+  {% if next_ticket %}
+  <form class="call-next-form" method="post" action="{{ url_for('call_next') }}">
+    <input type="hidden" name="service_id" value="{{ selected }}">
+    <button type="submit" class="btn btn-primary btn-lg w-100">Call next person</button>
+  </form>
   {% else %}<button type="button" class="btn btn-primary btn-lg" disabled>Call next person</button>{% endif %}
 </div>
 <div class="staff-layout">

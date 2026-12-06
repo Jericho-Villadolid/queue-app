@@ -1,6 +1,7 @@
 """Parameterized SQL queries for BiteLine."""
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
-from models import db
+from models import Service, Ticket, db
 
 WAITING_LIST = text("""
     SELECT t.id, t.ticket_number, t.user_id, t.service_id,
@@ -101,3 +102,35 @@ def services_today():
 
 def food_distribution():
     return db.session.execute(FOOD_DISTRIBUTION).mappings().all()
+
+def call_next(service_id):
+    """Call the oldest available waiting ticket for one service."""
+    try:
+        service = db.session.scalar(db.select(Service).where(
+            Service.id == service_id).with_for_update())
+
+        if service is None:
+            db.session.rollback()
+            return None
+
+        stmt = (db.select(Ticket)
+                .filter_by(service_id=service_id, status="waiting")
+                .order_by(Ticket.created_at, Ticket.id)
+                .limit(1)
+                .with_for_update(skip_locked=True))
+
+        t = db.session.scalars(stmt).first()
+        if t is None:
+            db.session.rollback()
+            return None
+
+        t.status = "called"
+        t.called_at = datetime.now(timezone.utc)
+        t.claim_deadline_at = t.called_at + timedelta(minutes=service.grace_period_minutes)
+
+        number = t.ticket_number
+        db.session.commit()
+        return number
+    except Exception:
+        db.session.rollback()
+        raise
